@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+from asyncio import timeout
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import TypedDict
@@ -19,10 +20,10 @@ from app.business.extractor import Extraction, extract
 from app.business.merge import conflicts, merge
 from app.business.models import Source
 from app.business.reader import Reader, priority
-from app.llm.base import LLMError
+from app.llm.base import LLMError, LLMOutputError, LLMTransientError
 from app.llm.context import call_context
 from app.observability.client import ObservedClient
-from app.storage.business_jobs import Job, claim, finish, load_source, save
+from app.storage.business_jobs import Job, claim, finish, load_source, restore, save
 
 logger = logging.getLogger(__name__)
 MAX_CALLS = 50
@@ -74,6 +75,7 @@ class Collection:
 
     async def reserve(self) -> None:
         # Reserve before dispatch so an interrupted request cannot refund its budget.
+        self.job.state.in_flight = "extract" if self.job.state.processing else "planner"
         self.job.model_calls += 1
         await save(self.conn, self.job)
 
@@ -104,8 +106,12 @@ class Collection:
             try:
                 decision = (await CollectionPlanner(self.client).run(state=prompt)).content
                 return choose(decision, urls, bool(disputes))
+            except (LLMTransientError, TimeoutError):
+                break
             except (LLMError, ValueError):
                 continue
+            finally:
+                state.in_flight = None
         state.fallback = True
         state.warnings.append("Using fixed page priorities.")
         return str(urls[0])
@@ -113,6 +119,15 @@ class Collection:
     async def route(self, state: Flow) -> Flow:
         job = self.job
         checkpoint = job.state
+        if checkpoint.in_flight:
+            if checkpoint.in_flight == "planner":
+                checkpoint.fallback = True
+                checkpoint.warnings.append("Using fixed page priorities.")
+            else:
+                checkpoint.skipped["interrupted"] += 1
+                checkpoint.processing = None
+            checkpoint.in_flight = None
+            await save(self.conn, job)
         if checkpoint.processing and job.model_calls < MAX_CALLS:
             return {"phase": "extract"}
         checkpoint.stop = stop_reason(job)
@@ -157,15 +172,38 @@ class Collection:
         checkpoint = job.state
         assert checkpoint.processing
         source = await load_source(self.conn, job, checkpoint.processing)
-        if source.read_status == "ok" and any(not suspicious(s) for s in source.sentences):
+        successful = False
+        result = Extraction(source_id=source.doc_id, warnings=source.warnings.copy())
+        if source.read_status != "ok" or not any(not suspicious(s) for s in source.sentences):
+            result = await self.extract_page(source)
+            checkpoint.skipped["unreadable" if source.read_status != "ok" else "blocked"] += 1
+        else:
             await self.reserve()
-        result = await self.extract_page(source)
-        checkpoint.readable += int(source.read_status == "ok")
+            try:
+                result = await self.extract_page(source)
+            except TimeoutError:
+                checkpoint.skipped["timeout"] += 1
+            except LLMOutputError:
+                checkpoint.skipped["invalid_response"] += 1
+            except LLMTransientError as exc:
+                reason = (
+                    "timeout"
+                    if isinstance(exc.__cause__, (TimeoutError, httpx.TimeoutException))
+                    else "unavailable"
+                )
+                checkpoint.skipped[reason] += 1
+            else:
+                successful = True
+                checkpoint.readable += 1
+            checkpoint.in_flight = None
         checkpoint.warnings.extend(result.warnings)
         checkpoint.rejected.update(result.rejected)
         facts = merge([*checkpoint.facts, *result.facts])
         progress = checkpoint.new_links or len(facts) > len(checkpoint.facts)
-        checkpoint.stagnant = 0 if progress else checkpoint.stagnant + 1
+        if progress:
+            checkpoint.stagnant = 0
+        elif successful:
+            checkpoint.stagnant += 1
         checkpoint.facts = facts
         checkpoint.processing = None
         await save(self.conn, job)
@@ -187,6 +225,27 @@ class Collection:
         await graph.compile().ainvoke({"phase": "route"}, config={"recursion_limit": 100})
 
 
+async def collect(graph: Collection) -> str | None:
+    """Use the same deadline, durable recovery and publication in replay and live jobs."""
+    job = graph.job
+    error = None
+    deadline = timeout(max(0, job.remaining_seconds()))
+    try:
+        async with deadline:
+            await graph.run()
+    except TimeoutError:
+        if not deadline.expired():
+            raise
+        await restore(graph.conn, job)
+        job.state.stop = "time_limit"
+        if job.state.processing or job.state.selected:
+            job.state.skipped["timeout"] += 1
+        job.state.in_flight = None
+    except LLMError:
+        error = "extraction_failed"
+    return await finish(graph.conn, job, error)
+
+
 async def run_next(url: str, client: ObservedClient) -> bool:
     async with await AsyncConnection.connect(url, autocommit=True, connect_timeout=5) as conn:
         job = await claim(conn)
@@ -196,17 +255,11 @@ async def run_next(url: str, client: ObservedClient) -> bool:
             with call_context(
                 source="business", business_id=job.business_id, business_job_id=job.id
             ):
-                async with asyncio.timeout(job.remaining_seconds()), Reader(job.website) as reader:
-                    await Collection(conn, job, client, reader).run()
-        except TimeoutError:
-            await finish(conn, job, "time_limit")
-        except LLMError:
-            await finish(conn, job, "extraction_failed")
+                async with Reader(job.website) as reader:
+                    await collect(Collection(conn, job, client, reader))
         except Exception:
             logger.exception("Business collection failed for job %s", job.id)
             await finish(conn, job, "collection_failed")
-        else:
-            await finish(conn, job, None if job.state.readable else "no_readable_pages")
         return True
 
 

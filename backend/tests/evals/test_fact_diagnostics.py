@@ -15,6 +15,7 @@ from app.core.config import Settings
 from app.llm.base import LLMTransientError
 from app.observability.client import ObservedClient
 from app.observability.ledger import Ledger
+from app.storage.business_jobs import Checkpoint, outcome
 from evals.benchmarks.fact_sheet.diagnostics import (
     MeasuredOllama,
     directory,
@@ -37,8 +38,7 @@ def replay(monkeypatch: pytest.MonkeyPatch, responses: list):
     model = MeasuredOllama(config)
     monkeypatch.setattr(model._sdk, "chat", AsyncMock(side_effect=responses))
     job = Mock()
-    job.state.pending = None
-    job.state.facts = []
+    job.state = Checkpoint()
     graph = TimedCollection(Mock(), job, ObservedClient(model, Mock(spec=Ledger), config), Mock())
     graph.pages = []
     graph.measurements = model
@@ -127,3 +127,25 @@ async def test_local_manifest(monkeypatch):
     assert all(
         set(prompt["files"]) == {"system.txt", "user.txt"} for prompt in data["prompts"].values()
     )
+
+
+async def test_replay_recovers_without_credit_for_skipped_pages(monkeypatch):
+    graph = replay(monkeypatch, [httpx.ReadTimeout("timeout"), response('{"facts":[]}')])
+    graph.started = 0
+    source = paste("Rosa's bakery")
+    monkeypatch.setattr(
+        "app.workflows.business_collection.load_source", AsyncMock(return_value=source)
+    )
+    monkeypatch.setattr("app.workflows.business_collection.save", AsyncMock())
+    graph.job.model_calls = 0
+    for step in range(2):
+        graph.job.state.processing = UUID(source.doc_id)
+        await graph.evaluate({"phase": "extract"})
+        assert graph.job.state.processing is None and graph.job.state.in_flight is None
+        assert graph.job.state.skipped == {"timeout": 1}
+        assert outcome(graph.job) == ("extraction_failed" if step == 0 else None)
+        assert not graph.job.state.complete
+    assert graph.job.state.stagnant == 1
+    assert graph.pages[0]["error"] == "timeout"
+    assert graph.pages[1]["duplicates"] == 0
+    assert graph.job.model_calls == 2

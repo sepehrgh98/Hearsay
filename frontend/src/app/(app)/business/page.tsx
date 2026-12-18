@@ -191,11 +191,32 @@ function Workspace({ business, actor }: { business: Business; actor: string }) {
           )}
           {job?.status === "failed" && (
             <div role="alert" className="mb-4 rounded-lg bg-review-bg p-3 text-review">
-              We couldn’t finish this read. Try again or{" "}
+              {job.stop_reason === "business_changed"
+                ? "Business changed. Read again or "
+                : "We couldn’t finish this read. Try again or "}
               <button onClick={() => setPaste(true)} className="underline">
                 paste text
               </button>
               .
+            </div>
+          )}
+          {job?.status === "completed" && job.complete && !job.facts_found && (
+            <p role="status" className="mb-4 text-muted-foreground">No facts found on this read.</p>
+          )}
+          {job?.status === "completed" && job.complete === false && (
+            <div role="status" className="mb-4 rounded-lg bg-review-bg p-3 text-review">
+              <p className="font-medium">Some pages were skipped</p>
+              <p>
+                {job.facts_found} {job.facts_found === 1 ? "fact" : "facts"} found.
+                {" "}Your confirmed facts are unchanged.
+              </p>
+              {Object.entries(job.skipped ?? {}).map(([reason, count]) => (
+                <p key={reason}>{skipLabels[reason] ?? "Skipped"} · {count}</p>
+              ))}
+              {job.stop_reason?.endsWith("_limit") && <p>Read limit reached.</p>}
+              <button type="button" className="underline" onClick={() => select("Sources")}>
+                View sources
+              </button>
             </div>
           )}
           {!!job?.missing?.length && (
@@ -235,6 +256,15 @@ function Workspace({ business, actor }: { business: Business; actor: string }) {
     </SourcesProvider>
   );
 }
+
+const skipLabels: Record<string, string> = {
+  timeout: "Timed out",
+  unreadable: "Couldn’t read",
+  interrupted: "Interrupted",
+  invalid_response: "Invalid response",
+  unavailable: "Model unavailable",
+  blocked: "No safe text",
+};
 
 export default function BusinessPage() {
   const [list, setList] = useState<Business[]>(),

@@ -240,6 +240,8 @@ def score(
     )
     if "trace" in report:
         metrics["stages"] = stages(report)
+        metrics["complete"] = report["state"].get("complete")
+        metrics["skipped"] = report["state"].get("skipped", {})
     return metrics, counts, review + misses
 
 

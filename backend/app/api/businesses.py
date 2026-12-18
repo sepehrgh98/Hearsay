@@ -116,7 +116,9 @@ async def queue(sheet: Sheet, mode: Mode, text: str | None = None) -> dict[str, 
     source = paste(text) if text is not None else None
     if source and not source.sentences:
         raise ValueError
-    state = {"paste_id": source.doc_id} if source else {}
+    state = dict(
+        start_revision=sheet.revision, paste_id=source.doc_id if source else None, schema_version=2
+    )
     await sheet.conn.execute(
         """INSERT INTO business_read_jobs(id,business_id,mode,state)
         VALUES (%s,%s,%s,%s)""",
@@ -135,6 +137,7 @@ async def read(sheet: Current, body: Read | None = None):
 @router.get("/{bid}/reads")
 async def latest_read(sheet: Current):
     jobs = await sheet.children("""SELECT (to_jsonb(j)-'state')||jsonb_build_object(
+        'complete',state->'complete','skipped',state->'skipped',
         'missing',state->'missing','warnings',state->'warnings',
         'pasted',state->>'paste_id' IS NOT NULL)
         FROM business_read_jobs j WHERE business_id=%s ORDER BY created_at DESC LIMIT 1""")
@@ -145,6 +148,7 @@ async def latest_read(sheet: Current):
 async def progress(sheet: Current, job_id: UUID):
     return await sheet.one(
         """SELECT (to_jsonb(j)-'state')||jsonb_build_object(
+        'complete',state->'complete','skipped',state->'skipped',
         'warnings',state->'warnings','missing',state->'missing','rejected',state->'rejected')
         FROM business_read_jobs j WHERE business_id=%s AND id=%s""",
         job_id,

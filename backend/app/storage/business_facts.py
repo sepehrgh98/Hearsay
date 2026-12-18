@@ -213,7 +213,9 @@ class Sheet:
             "suggestion.accepted" if accept else "suggestion.ignored", suggestion_id=str(sid)
         )
 
-    async def publish(self, job: UUID, incoming: list[Fact], pasted: bool) -> list[str]:
+    async def publish(
+        self, job: UUID, incoming: list[Fact], pasted: bool, *, partial: bool = False
+    ) -> list[str]:
         """Never mutate confirmed data. Compare new evidence with the frozen baseline."""
         baseline = (
             [DraftFact.model_validate(item) for item in self.latest["facts"]]
@@ -223,11 +225,41 @@ class Sheet:
         existing = {identity(f): f for f in baseline}
         known = {group(f): f for f in baseline}
         missing = set(known)
-        if self.latest and not pasted:
+        pending = {}
+        ignored = set()
+        if self.latest and not pasted and not partial:
             await self.supersede()
+        elif partial and self.latest:
+            for row in await self.children(
+                """SELECT to_jsonb(s) FROM business_suggestions s
+                WHERE business_id=%s AND base_version=%s
+                AND status IN ('pending','ignored','accepted')""",
+                self.version,
+            ):
+                proposal = Fact.model_validate(row["suggested_fact"])
+                if row["status"] == "pending":
+                    pending[identity(proposal)] = (row["id"], proposal)
+                else:
+                    ignored.add(identity(proposal))
+            ignored.update(identity(f) for f in self.facts.values())
+        if partial:
+            for row in await self.children("""SELECT to_jsonb(f) FROM business_facts f
+                WHERE business_id=%s AND status='removed'"""):
+                ignored.add(identity(Fact.model_validate({**row, "status": "found"})))
         for fact in merge(incoming):
             key = group(fact)
             missing.discard(key)
+            if identity(fact) in ignored:
+                continue
+            if previous := pending.get(identity(fact)):
+                sid, proposal = previous
+                updated = merge([proposal, fact])[0]
+                await self.conn.execute(
+                    """UPDATE business_suggestions SET suggested_fact=%s
+                    WHERE business_id=%s AND id=%s AND status='pending'""",
+                    (Jsonb(updated.model_dump(mode="json")), self.bid, sid),
+                )
+                continue
             old = existing.get(identity(fact))
             if old:
                 if not self.latest:
@@ -250,4 +282,8 @@ class Sheet:
                 ),
             )
         await self.bump()
-        return sorted(known[k].name for k in missing) if self.latest and not pasted else []
+        return (
+            sorted(known[k].name for k in missing)
+            if self.latest and not pasted and not partial
+            else []
+        )

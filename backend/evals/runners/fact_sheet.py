@@ -20,13 +20,12 @@ from app.business.extractor import Extraction, extract
 from app.business.models import Source
 from app.business.reader import Reader
 from app.core.config import Settings
-from app.llm.base import LLMError
 from app.llm.context import call_context
 from app.observability.client import ObservedClient
 from app.observability.ledger import Ledger
 from app.storage.business_jobs import claim
 from app.storage.reviews import ReviewRepository
-from app.workflows.business_collection import Collection, Flow
+from app.workflows.business_collection import Collection, Flow, collect
 from evals.benchmarks.fact_sheet.diagnostics import (
     MeasuredOllama,
     Row,
@@ -128,9 +127,11 @@ class TimedCollection(Collection):
         return result
 
     async def evaluate(self, state: Flow) -> Flow:
+        before = len(self.pages)
         result = await super().evaluate(state)
-        page = self.pages[-1]
-        page["duplicates"] = page["before"] + page["normalized"] - len(self.job.state.facts)
+        if len(self.pages) > before and "normalized" in self.pages[-1]:
+            page = self.pages[-1]
+            page["duplicates"] = page["before"] + page["normalized"] - len(self.job.state.facts)
         if self.first is None and self.job.state.facts:
             self.first = perf_counter() - self.started
         return result
@@ -183,20 +184,13 @@ async def run_case(key: str, mode: str, url: str, run: str) -> None:
         graph = TimedCollection(conn, job, client, reader)
         graph.pages = []
         graph.measurements = measured
-        error = None
         async with ledger.run():
             graph.started = perf_counter()
             with (
                 call_context(source="eval", business_id=bid, business_job_id=job.id),
                 tracing_context(enabled=False),
             ):
-                try:
-                    async with asyncio.timeout(job.remaining_seconds()):
-                        await graph.run()
-                except TimeoutError:
-                    error = "timeout"
-                except LLMError as exc:
-                    error = type(exc).__name__
+                error = await collect(graph)
                 elapsed = perf_counter() - graph.started
         cursor = await conn.execute(
             """SELECT agent,input_tokens,output_tokens,latency_ms,cost_usd,ok

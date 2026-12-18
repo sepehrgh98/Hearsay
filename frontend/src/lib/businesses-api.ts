@@ -18,6 +18,8 @@ export type Job = {
   warnings: string[] | null;
   pasted: boolean;
   stop_reason: string | null;
+  complete: boolean | null;
+  skipped: Record<string, number> | null;
 };
 export type Source = {
   id: string;
