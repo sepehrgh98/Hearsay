@@ -62,6 +62,8 @@ In `frontend/src/components/business/`, `forms.tsx` handles onboarding, category
 
 `backend/evals/benchmarks/fact_sheet/snapshot.py` captures a bounded graph with the same reader and safety policy. `review.py` renders local reference evidence. `backend/evals/runners/fact_sheet.py` runs the production collection graph on local snapshots, preserving planner choices and deadlines. It uses isolated Postgres schemas, the call ledger and local Ollama. `score.py` independently checks evidence, matches normalized facts one-to-one and reports missed reference fields by cause. See the [evaluation guide](../fact-sheet-evaluation.md) for commands and limitations.
 
+Replay keeps named experiments under the ignored results directory. The [diagnostics module](../../backend/evals/benchmarks/fact_sheet/diagnostics.py) records model and prompt versions, provider attempts and extraction counts. The live worker uses the same extraction decisions without enabling replay diagnostics. See [ADR 0065](../decisions/0065-fact-sheet-diagnostics.md).
+
 ## The system at a glance
 
 ```mermaid

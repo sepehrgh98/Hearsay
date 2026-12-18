@@ -14,17 +14,26 @@ from langsmith import tracing_context
 from psycopg import AsyncConnection, sql
 from psycopg.conninfo import make_conninfo
 
+from app.agents.fact_extractor import Proposal
+from app.business.evidence import suspicious
+from app.business.extractor import Extraction, extract
 from app.business.models import Source
 from app.business.reader import Reader
 from app.core.config import Settings
 from app.llm.base import LLMError
 from app.llm.context import call_context
-from app.llm.ollama import OllamaClient
 from app.observability.client import ObservedClient
 from app.observability.ledger import Ledger
 from app.storage.business_jobs import claim
 from app.storage.reviews import ReviewRepository
 from app.workflows.business_collection import Collection, Flow
+from evals.benchmarks.fact_sheet.diagnostics import (
+    MeasuredOllama,
+    Row,
+    directory,
+    manifest,
+    proposal_key,
+)
 from evals.benchmarks.fact_sheet.snapshot import DATA, RESULTS, SITES, SNAP, snapshot
 
 MODEL = "qwen3:8b"
@@ -66,6 +75,47 @@ class Replay(Reader):
 
 
 class TimedCollection(Collection):
+    pages: list[Row]
+    measurements: MeasuredOllama
+
+    async def extract_page(self, source: Source) -> Extraction:
+        blocked = [i for i, s in enumerate(source.sentences) if suspicious(s)]
+        start = len(self.measurements.trace)
+        page: Row = dict(
+            source_id=source.doc_id,
+            status=source.read_status,
+            blocked_ids=blocked,
+            blocked=len(blocked),
+            submitted=0,
+            before=len(self.job.state.facts),
+        )
+        self.pages.append(page)
+        rejected: dict[str, str] = {}
+        page["rejected_keys"] = rejected
+
+        def reject(proposal: Proposal, reason: str) -> None:
+            rejected[proposal_key(proposal.model_dump(), proposal.sentence_ids)] = reason
+
+        try:
+            result = await extract(source, self.client, on_rejection=reject)
+        except (Exception, asyncio.CancelledError) as exc:
+            page["error"] = type(exc).__name__
+            raise
+        finally:
+            if len(self.measurements.trace) > start:
+                page["call_index"] = start
+                page["submitted"] = len(source.sentences) - len(blocked)
+                failure = self.measurements.trace[start]["error"]
+                if failure:
+                    page["error"] = failure
+        page.update(
+            proposed=result.proposed,
+            accepted=result.accepted,
+            normalized=len(result.facts),
+            rejected=dict(result.rejected),
+        )
+        return result
+
     first: float | None = None
     started: float
     invalid_decisions: int = 0
@@ -79,20 +129,22 @@ class TimedCollection(Collection):
 
     async def evaluate(self, state: Flow) -> Flow:
         result = await super().evaluate(state)
+        page = self.pages[-1]
+        page["duplicates"] = page["before"] + page["normalized"] - len(self.job.state.facts)
         if self.first is None and self.job.state.facts:
             self.first = perf_counter() - self.started
         return result
 
 
-async def run_case(key: str, mode: str, url: str, refresh: bool) -> None:
+async def run_case(key: str, mode: str, url: str, run: str) -> None:
     kind, start = SITES[key]
     raw = (SNAP / f"{key}.json").read_bytes()
     gold = (DATA / "gold" / f"{key}.json").read_bytes()
     digest = hashlib.sha256(raw + gold + MODEL.encode()).hexdigest()
-    target = RESULTS / f"{key}-{mode}.json"
-    if target.exists() and not refresh:
+    target = directory(run) / f"{key}-{mode}.json"
+    if target.exists():
         if json.loads(target.read_text())["digest"] != digest:
-            raise ValueError("Inputs changed. Use --refresh.")
+            raise ValueError("Inputs changed. Choose a new --run.")
         return
     print("start", key, mode, flush=True)
     config = Settings.model_construct(
@@ -103,9 +155,18 @@ async def run_case(key: str, mode: str, url: str, refresh: bool) -> None:
         ollama_seed=11,
         demo_mode=False,
     )
+    metadata = await manifest(config)
+    path = target.parent / "manifest.json"
+    if path.exists():
+        if json.loads(path.read_text()) != metadata:
+            raise ValueError("Run configuration changed. Choose a new --run.")
+    else:
+        with path.open("x") as output:
+            json.dump(metadata, output, indent=2)
     await ReviewRepository(url).initialize()
     ledger = Ledger(url)
-    client = ObservedClient(OllamaClient(config), ledger, config)
+    measured = MeasuredOllama(config)
+    client = ObservedClient(measured, ledger, config)
     bid = uuid4()
     reader = Replay(start, json.loads(raw))
     async with await AsyncConnection.connect(url, autocommit=True) as conn, reader:
@@ -120,6 +181,8 @@ async def run_case(key: str, mode: str, url: str, refresh: bool) -> None:
         job = await claim(conn)
         assert job and job.business_id == bid
         graph = TimedCollection(conn, job, client, reader)
+        graph.pages = []
+        graph.measurements = measured
         error = None
         async with ledger.run():
             graph.started = perf_counter()
@@ -147,6 +210,9 @@ async def run_case(key: str, mode: str, url: str, refresh: bool) -> None:
             key=key,
             mode=mode,
             digest=digest,
+            snapshot_sha256=hashlib.sha256(raw).hexdigest(),
+            gold_sha256=hashlib.sha256(gold).hexdigest(),
+            trace=dict(pages=graph.pages, calls=measured.trace),
             model=MODEL,
             seed=11,
             seconds=elapsed,
@@ -180,7 +246,7 @@ async def main() -> None:
         "mode", choices=["snapshot", "agentic", "deterministic", "compare", "review"]
     )
     parser.add_argument("--business", choices=list(SITES))
-    parser.add_argument("--refresh", action="store_true")
+    parser.add_argument("--run", help="Experiment name under results/fact_sheet/runs")
     args = parser.parse_args()
     keys = [args.business] if args.business else list(SITES)
     RESULTS.mkdir(parents=True, exist_ok=True)
@@ -192,10 +258,14 @@ async def main() -> None:
 
         reference_review(keys)
         return
+    if not args.run:
+        parser.error("Specify --run NAME to isolate results from the Phase 11 baseline")
+    output = directory(args.run)
+    output.mkdir(parents=True, exist_ok=True)
     if args.mode == "compare":
         from evals.benchmarks.fact_sheet.score import compare
 
-        compare(keys)
+        compare(keys, output)
         return
     db = os.environ["FACT_SHEET_DATABASE_URL"]
     async with await AsyncConnection.connect(db, autocommit=True) as conn:
@@ -207,7 +277,7 @@ async def main() -> None:
                     key,
                     args.mode,
                     make_conninfo(db, options=f"-csearch_path={schema.as_string(None)}"),
-                    args.refresh,
+                    args.run,
                 )
             finally:
                 await conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(schema))

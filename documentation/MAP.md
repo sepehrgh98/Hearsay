@@ -95,6 +95,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0062](decisions/0062-collection-recovery.md) | Recover reading jobs and protect owner edits and confirmations | accepted |
 | [0063](decisions/0063-business-screen.md) | Review the business fact sheet in the existing app | accepted |
 | [0064](decisions/0064-frozen-collection-eval.md) | Compare collection strategies on frozen website graphs | accepted |
+| [0065](decisions/0065-fact-sheet-diagnostics.md) | Isolate benchmark runs and measure extraction losses | accepted |
 
 ### Phases
 
@@ -115,6 +116,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 9 Editor memory | [phase-9-editor-memory.md](phases/phase-9-editor-memory.md) | merged (PR #21). Outcome covers scores and limitations |
 | 10 Hearsay README and product design | [phase-10-hearsay-readme.md](phases/phase-10-hearsay-readme.md) | done on `phase-10` ([README](../README.md) and [brand assets](images/brand/)) |
 | 11 Business fact sheet | [phase-11-business-fact-sheet.md](phases/phase-11-business-fact-sheet.md) | in progress, storage, [reader](architecture/current-state.md#website-reader), [extraction](architecture/current-state.md#business-fact-extraction) [business API and worker](architecture/current-state.md#business-api-and-worker) and [Business screen](architecture/current-state.md#business-screen) complete. Provisional evaluation, quality gate open |
+| 11.5 Extraction reliability | [Design](phases/phase-11.5-extraction-reliability.md) | In progress. Replay diagnostics complete. Recovery next. |
 
 ## Status values
 

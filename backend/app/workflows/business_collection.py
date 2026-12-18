@@ -15,8 +15,9 @@ from psycopg import AsyncConnection
 from app.agents.collection_planner import CollectionPlanner, Decision
 from app.business.coverage import coverage
 from app.business.evidence import suspicious
-from app.business.extractor import extract
+from app.business.extractor import Extraction, extract
 from app.business.merge import conflicts, merge
+from app.business.models import Source
 from app.business.reader import Reader, priority
 from app.llm.base import LLMError
 from app.llm.context import call_context
@@ -148,6 +149,9 @@ class Collection:
         await save(self.conn, job, source)
         return {"phase": "extract"}
 
+    async def extract_page(self, source: Source) -> Extraction:
+        return await extract(source, self.client)
+
     async def evaluate(self, state: Flow) -> Flow:
         job = self.job
         checkpoint = job.state
@@ -155,7 +159,7 @@ class Collection:
         source = await load_source(self.conn, job, checkpoint.processing)
         if source.read_status == "ok" and any(not suspicious(s) for s in source.sentences):
             await self.reserve()
-        result = await extract(source, self.client)
+        result = await self.extract_page(source)
         checkpoint.readable += int(source.read_status == "ok")
         checkpoint.warnings.extend(result.warnings)
         checkpoint.rejected.update(result.rejected)

@@ -18,14 +18,25 @@ Use the project root, an active local Ollama server with `qwen3:8b`, and a test 
 ## Replay and compare
 
 ```sh
-make eval-fact-sheet MODE=deterministic
-make eval-fact-sheet MODE=agentic
-make eval-fact-sheet-compare
+make eval-fact-sheet MODE=deterministic ARGS="--run trial-1"
+make eval-fact-sheet MODE=agentic ARGS="--run trial-1"
+make eval-fact-sheet-compare ARGS="--run trial-1"
 ```
 
-Run sequentially. Add `ARGS="--business antler"` to isolate a case. Completed results are reused by mode. Use `ARGS="--refresh"` for a deliberate rerun after changes to the code, prompts or model. The input digest checks local snapshot bytes, gold bytes and model name. Generated reports and full snapshots are ignored. The benchmark uses loopback Ollama with temperature 0 and seed 11 and disables tracing during inference. A fixed seed cannot guarantee identical results across hardware, model revisions or randomized prompt boundaries.
+Run sequentially. Add `ARGS="--run trial-1 --business antler"` to isolate a case. Completed results are reused by mode. Choose a new run name to repeat an experiment or change configuration. This replaces the refresh flag. The input digest checks local snapshot bytes, gold bytes and model name. Generated reports and full snapshots are ignored. The benchmark uses loopback Ollama with temperature 0 and seed 11 and disables tracing during inference. A fixed seed cannot guarantee identical results across hardware, model revisions or randomized prompt boundaries.
 
 Each replay starts at the homepage and follows only links in the frozen graph. The replay reader has no live fetch fallback. Both strategies use the same LangGraph workflow, limits, extractor and validation. For cost accounting, the ledger measures logical calls, including any provider retries. Timings cover local inference and collection work, excluding snapshot downloads. First fact time and precision are undefined for runs with no validated facts. Macro means omit undefined values. Each weekly day counts separately and a split day needs all its intervals.
+
+## Reading the diagnostics
+
+Use the same run name for both modes and comparison. New files live under `backend/evals/results/fact_sheet/runs/trial-1/`. The Phase 11 originals remain in the parent results area. Each run records the Git revision, tracked backend changes fingerprint, system architecture, local Ollama model digest, settings and prompt hashes in `manifest.json`. Each case records separate snapshot and gold fingerprints. Start from a clean checkout for reproducibility.
+
+- In each business report, `trace.pages` shows blocked and submitted sentence counts, proposals, acceptances, normalized facts, rejections and duplicates. One accepted weekly schedule can expand to several facts. An interrupted page can lack outcome counts.
+- The zero-based call index links a page to `trace.calls`. This includes the planner and extractor, prompt and system character counts, attempts, retries, elapsed milliseconds and error types. The existing ledger rows supply tokens, latency, cost and success when available. A cancelled request may have no ledger row.
+- In the comparison, each business has a stages summary. Published counts simulate current publication rules. A failed job gets zero prediction credit even when a supported match survives in its checkpoint.
+- A rejection is attributed only for the same source, category, name, value and sentence IDs. A different spelling or structured reference can leave the cause unknown. Page-level reasons indicate what happened to the cited evidence. They cannot establish what the model would have extracted from another page.
+
+Keep all outputs, including hashes and review files, private. Old reports still score without stage measurements.
 
 ## Review and interpretation
 

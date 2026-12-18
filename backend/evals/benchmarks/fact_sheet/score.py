@@ -7,10 +7,12 @@ import unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime
 from decimal import Decimal
+from pathlib import Path
 from statistics import mean
 from typing import Any
 
-from .snapshot import DATA, RESULTS, SNAP
+from .diagnostics import page_miss, proposal_key, stages
+from .snapshot import DATA, SNAP
 
 type Row = dict[str, Any]
 MODES = ("deterministic", "agentic")
@@ -184,9 +186,20 @@ def score(
             )
         )
     misses = []
+    trace = {p["source_id"]: p for p in report.get("trace", {}).get("pages", [])}
+    partial = {
+        identity(f)
+        for f in report["state"]["facts"]
+        if report["error"]
+        and trace
+        and (quotes := lines_for(f, docs))
+        and all(supported(f, line) for line in quotes)
+    }
     for item in pending.values():
         url = item["url"]
-        if report["error"]:
+        if identity(item) in partial:
+            reason = "publication_lost"
+        elif report["error"] and "trace" not in report:
             reason = "job_failed"
         elif url not in report["discovered"]:
             reason = "not_discovered"
@@ -194,8 +207,11 @@ def score(
             reason = "page_not_selected"
         elif item["sentences"] == ["title"]:
             reason = "title_outside_extraction"
+        elif (page := trace.get(pages[url]["source"]["doc_id"])) is not None:
+            rejection = page.get("rejected_keys", {}).get(proposal_key(item, item["sentences"]))
+            reason = "rejected_" + rejection if rejection else page_miss(page, item["sentences"])
         else:
-            reason = "read_without_match"
+            reason = "unknown" if "trace" in report else "read_without_match"
         misses.append(dict(fact=item, reason=reason))
     calls = report["calls"]
     tokens = sum((row[1] or 0) + (row[2] or 0) for row in calls)
@@ -222,18 +238,20 @@ def score(
         rejected=report["state"]["rejected"],
         censored_links=report["censored"],
     )
+    if "trace" in report:
+        metrics["stages"] = stages(report)
     return metrics, counts, review + misses
 
 
-def compare(keys: list[str]) -> None:
-    decisions = RESULTS / "reviews.json"
+def compare(keys: list[str], output_dir: Path) -> None:
+    decisions = output_dir / "reviews.json"
     reviews = json.loads(decisions.read_text()) if decisions.exists() else {}
     output: Row = {}
     for mode in MODES:
         categories: dict[str, Counter[str]] = defaultdict(Counter)
         businesses: Row = {}
         for key in keys:
-            report = json.loads((RESULTS / f"{key}-{mode}.json").read_text())
+            report = json.loads((output_dir / f"{key}-{mode}.json").read_text())
             raw = (SNAP / f"{key}.json").read_bytes()
             gold = (DATA / "gold" / f"{key}.json").read_bytes()
             if (
@@ -244,7 +262,7 @@ def compare(keys: list[str]) -> None:
             metrics, counts, review = score(
                 report, json.loads(raw), json.loads(gold)["facts"], reviews
             )
-            (RESULTS / f"{key}-{mode}.review.json").write_text(json.dumps(review, indent=2))
+            (output_dir / f"{key}-{mode}.review.json").write_text(json.dumps(review, indent=2))
             businesses[key] = metrics
             for category, c in counts.items():
                 categories[category].update(c)
@@ -271,5 +289,5 @@ def compare(keys: list[str]) -> None:
             categories={k: measures(c) for k, c in categories.items()},
         )
         print(mode, totals)
-    target = RESULTS / ("comparison.json" if len(keys) > 1 else f"{keys[0]}-comparison.json")
+    target = output_dir / ("comparison.json" if len(keys) > 1 else f"{keys[0]}-comparison.json")
     target.write_text(json.dumps(output, indent=2))

@@ -145,6 +145,10 @@ EditoralFlow becomes **Hearsay**, a product that shows a business what AI assist
 - **Design:** [phases/phase-11-business-fact-sheet.md](../phases/phase-11-business-fact-sheet.md) (agreed 2026-12-17).
 - **Status:** implemented on `phase-11`. [Provisional benchmark](../phases/phase-11-business-fact-sheet.md#outcome) missed the quality targets. Human review and restaurant sign-off pending.
 
+## Phase 11.5 — Extraction reliability
+
+The [agreed design](../phases/phase-11.5-extraction-reliability.md) extends Phase 11 while its quality gate remains open. Preserve useful suggestions after timeouts, process long pages in sections, verify menu prices and separate branches. Repeat the frozen comparison and require human review before Phase 12.
+
 ## Phase 12: AI answer scanner
 
 - **Goal:** ask ChatGPT and Perplexity (then Gemini and Claude) the questions customers ask, three runs each, on a schedule.

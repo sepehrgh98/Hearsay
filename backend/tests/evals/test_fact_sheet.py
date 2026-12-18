@@ -90,6 +90,10 @@ def test_independent_evidence_and_matching():
     assert metrics["matched"] == 1 and metrics["precision"] == 50 and metrics["recall"] == 100
     failed, _, _ = score(dict(report, error="timeout"), pages, gold, {})
     assert failed["recall"] == 0 and failed["predicted"] == 0
+    trace = dict(pages=[dict(source_id="a", status="ok", blocked_ids=[])], calls=[])
+    traced, _, _ = score(dict(report, error="timeout", trace=trace), pages, gold, {})
+    assert traced["misses"] == {"publication_lost": 1}
+    assert traced["recall"] == 0 and traced["stages"]["published"] == 0
 
 
 def test_bakery_guardrails():

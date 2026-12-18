@@ -1,8 +1,9 @@
 from collections import Counter
+from collections.abc import Callable
 
 from pydantic import BaseModel, Field
 
-from app.agents.fact_extractor import FactExtractor
+from app.agents.fact_extractor import FactExtractor, Proposal
 from app.business.evidence import suspicious, validate
 from app.business.models import Fact, Source
 from app.llm.context import call_context, llm_call_context
@@ -18,7 +19,12 @@ class Extraction(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
-async def extract(source: Source, client: ObservedClient) -> Extraction:
+async def extract(
+    source: Source,
+    client: ObservedClient,
+    *,
+    on_rejection: Callable[[Proposal, str], None] | None = None,
+) -> Extraction:
     report = Extraction(source_id=source.doc_id, warnings=source.warnings.copy())
     blocked = {i for i, line in enumerate(source.sentences) if suspicious(line)}
     if blocked:
@@ -38,6 +44,8 @@ async def extract(source: Source, client: ObservedClient) -> Extraction:
             facts = validate(source, proposal, blocked)
         except ValueError as exc:
             report.rejected[str(exc)] += 1
+            if on_rejection is not None:
+                on_rejection(proposal, str(exc))
         else:
             report.accepted += 1
             report.facts.extend(facts)
