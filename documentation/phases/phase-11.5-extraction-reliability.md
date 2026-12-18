@@ -210,7 +210,7 @@ Show the detailed design for each commit before coding. Wait for approval, run m
 | --- | --- | --- | --- |
 | 1 | Add benchmark traces, version manifests and synthetic failure cases. Document measurement in ADR 0065. | Old scores reproducible from saved outputs, no behavior change, ignored artifacts verified. | Complete |
 | 2 | Add worker recovery, additive job summary, partial publication and screen warnings. ADR 0066. | Timeout after success, all failed, crash at each save boundary, duplicate finish, concurrent owner edits and stale revision pass. | Complete |
-| 3 | Add bounded section planning, prompt limits and call accounting. ADR 0067. | Long HTML and PDF cases, overlap, blocked boundaries, malformed response, restart and budget exhaustion pass. | Pending |
+| 3 | Add bounded section planning, prompt limits and call accounting. ADR 0067. | Long HTML and PDF cases, overlap, blocked boundaries, malformed response, restart and budget exhaustion pass. | Complete |
 | 4 | Introduce typed evidence, menu and service rules, paired quote display and independent scoring. ADR 0068. | Correct pairs accepted, swapped prices, headings, negation and invented values rejected and counted. Legacy sheets still open. | Pending |
 | 5 | Add location selection, scope-aware coverage and publication, API and screen. ADR 0069. | Late branch discovery, shared footer, mismatched unit, stale choice, owner isolation and audit tests pass. | Pending |
 | 6 | Repeat frozen comparison, document reviewed results, unresolved gaps and strategy recommendation. ADR 0070. | Reconcile ledger, scores and all gates. Record pending human decisions explicitly. | Pending |
@@ -232,3 +232,9 @@ The [evaluation guide](../fact-sheet-evaluation.md) and [ADR 0065](../decisions/
 [ADR 0066](../decisions/0066-partial-reads.md) describes the shared live and replay behavior. Recovery operates on a page at a time until Commit 3. An interrupted reserved extraction stays charged to the budget and is skipped. A fresh read can revisit it. Successful partial reads retain earlier suggestions and never report missing facts. A changed business revision prevents publication.
 
 The synthetic tests covered a timeout between two good pages, duplicate finalization, restarts at saved boundaries, an expired job, cancellation during inference, invalid responses, planner fallback and concurrent edits. The PostgreSQL collection suite passed all 11 cases. Real-site improvement remains unmeasured until the frozen comparison.
+
+### Commit 3 — Bounded extraction
+
+[ADR 0067](../decisions/0067-bounded-extraction.md) records the initial section policy and its limits. Each extraction uses the original sentence IDs. A saved plan resumes at the next unfinished section. Simulated timeout and worker cancellation on the second of three sections both retained the first and third facts with their original citations. The 13 PostgreSQL collection tests passed.
+
+Synthetic menus of 12, 50 and 90 short lines took one, three and four planned requests. At 110 lines the four-request limit left 20 lines explicitly omitted. These results describe planned coverage. Real model latency, truncation and accuracy remain open until Commit 6. Multi-line item and price validation is still pending in Commit 4.

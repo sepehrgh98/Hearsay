@@ -22,6 +22,7 @@ from app.llm.base import (
     Usage,
     log_usage,
 )
+from app.llm.context import llm_call_context
 from app.llm.tool_calls import (
     AssistantMessage,
     ToolCall,
@@ -174,12 +175,15 @@ class OllamaClient(LLMClient):
         tools: list[dict[str, Any]] | None = None,
     ) -> tuple[ChatResponse, float]:
         start = time.perf_counter()
+        options = self._options
+        if limit := llm_call_context.get().output_limit:
+            options = {**options, "num_predict": min(limit, options["num_predict"])}
         try:
             response = await self._sdk.chat(
                 model=model,
                 messages=messages,
                 format=json_schema,
-                options=self._options,
+                options=options,
                 think=self._think,
                 tools=tools,
             )

@@ -16,6 +16,7 @@ class CallFields(TypedDict, total=False):
     business_job_id: UUID | None
     review_id: UUID | None
     version: int | None
+    output_limit: int | None
     agent: str | None
 
 
@@ -24,6 +25,7 @@ class CallContext:
     source: CallSource | None = None
     review_id: UUID | None = None
     version: int | None = None
+    output_limit: int | None = None
     agent: str | None = None
     business_id: UUID | None = None
     business_job_id: UUID | None = None

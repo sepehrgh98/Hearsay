@@ -19,6 +19,8 @@ export type Job = {
   pasted: boolean;
   stop_reason: string | null;
   complete: boolean | null;
+  sections_done: number | null;
+  omitted_lines: number | null;
   skipped: Record<string, number> | null;
 };
 export type Source = {

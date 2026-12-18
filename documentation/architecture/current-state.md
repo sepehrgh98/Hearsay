@@ -52,6 +52,8 @@ In `backend/app/business/`, open `Reader(start)` as an async context manager. It
 
 [Partial reads](../decisions/0066-partial-reads.md) retain earlier suggestions and merge equivalent evidence. The read endpoints return nullable `complete` and `skipped` counts by reason. A completed job with `complete=false` has usable results and incomplete coverage. A failed job publishes nothing. Publication checks the revision from queue time and runs once under the owner lock. The versioned JSON checkpoint also tracks the reserved model call. Recovery skips interrupted extractions and retains the original deadline.
 
+[Section extraction](../decisions/0067-bounded-extraction.md) uses `business/sections.py` to plan up to four sequential requests per page. It preserves source IDs, rejects citations outside the request or confined to overlap, and saves each result before the next call. A restart skips only the interrupted section when a plan is available. The worker counts progress and stagnation once per page. The read API includes successful section counts in `sections_done`, lines left beyond the page allowance in `omitted_lines` and reason counts in `skipped`. A section timeout counts a section, an oversized line counts a line and the section limit counts affected pages.
+
 Tests in `tests/business/test_collection.py` and `tests/integration/test_business_collection.py` cover limits, planner choices, interrupted reads, ownership, conflicting options, rereads, stale revisions and immutable versions.
 
 ## Business screen

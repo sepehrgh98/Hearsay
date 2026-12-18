@@ -205,7 +205,7 @@ function Workspace({ business, actor }: { business: Business; actor: string }) {
           )}
           {job?.status === "completed" && job.complete === false && (
             <div role="status" className="mb-4 rounded-lg bg-review-bg p-3 text-review">
-              <p className="font-medium">Some pages were skipped</p>
+              <p className="font-medium">Some content was skipped</p>
               <p>
                 {job.facts_found} {job.facts_found === 1 ? "fact" : "facts"} found.
                 {" "}Your confirmed facts are unchanged.
@@ -213,6 +213,7 @@ function Workspace({ business, actor }: { business: Business; actor: string }) {
               {Object.entries(job.skipped ?? {}).map(([reason, count]) => (
                 <p key={reason}>{skipLabels[reason] ?? "Skipped"} · {count}</p>
               ))}
+              {!!job.omitted_lines && <p>Lines beyond the page limit · {job.omitted_lines}</p>}
               {job.stop_reason?.endsWith("_limit") && <p>Read limit reached.</p>}
               <button type="button" className="underline" onClick={() => select("Sources")}>
                 View sources
@@ -258,6 +259,9 @@ function Workspace({ business, actor }: { business: Business; actor: string }) {
 }
 
 const skipLabels: Record<string, string> = {
+  oversized: "Lines too long to read",
+  section_limit: "Pages over the section limit",
+  call_limit: "Sections beyond the call limit",
   timeout: "Timed out",
   unreadable: "Couldn’t read",
   interrupted: "Interrupted",

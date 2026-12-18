@@ -453,3 +453,52 @@ async def test_restart_at_each_boundary(database_url: str, monkeypatch: pytest.M
             assert len(fake.calls) == 3 and "Using fixed page priorities." in summary["warnings"]
     finally:
         workspace_scope.reset(token)
+
+
+@pytest.mark.parametrize("interrupt", [False, True])
+async def test_section_resume(database_url: str, interrupt: bool):
+    owner, _ = await editors(database_url)
+    token = workspace_scope.set(WorkspaceScope(editor_id=owner))
+    ledger = Ledger(database_url)
+
+    second_started = asyncio.Event()
+
+    async def respond(call):
+        if len(fake.calls) == 1:
+            return schedule("Friday 7am-9pm", 0)
+        if len(fake.calls) == 2:
+            if interrupt:
+                second_started.set()
+                await asyncio.Event().wait()
+            return timeout_error()
+        return schedule("Saturday 8am-9pm", 49)
+
+    fake = FakeLLM(responder=respond)
+    model = ObservedClient(fake, ledger, Settings.model_construct())
+    try:
+        async with api(database_url) as client, ledger.run():
+            base = "/businesses/" + (await client.post("/businesses", json=BUSINESS)).json()["id"]
+            text = "Friday 7am-9pm\n" + "Bakery item\n" * 48 + "Saturday 8am-9pm"
+            response = await client.post(base + "/sources", json={"text": text})
+            assert response.is_success
+            if interrupt:
+                worker = asyncio.create_task(run_next(database_url, model))
+                try:
+                    await asyncio.wait_for(second_started.wait(), 10)
+                finally:
+                    worker.cancel()
+                    with pytest.raises(asyncio.CancelledError):
+                        await worker
+                progress = (await client.get(base + "/reads")).json()
+                assert progress["sections_done"] == 1 and progress["model_calls"] == 2
+            assert await run_next(database_url, model)
+            summary = (await client.get(base + "/reads")).json()
+            assert summary["status"] == "completed" and summary["complete"] is False
+            assert summary["pages_read"] == 1 and summary["sections_done"] == 2
+            assert summary["model_calls"] == len(fake.calls) == 3
+            assert summary["skipped"] == {("interrupted" if interrupt else "timeout"): 1}
+            facts = (await client.get(base + "/facts")).json()["facts"]
+            assert {fact["name"] for fact in facts} == {"friday", "saturday"}
+            assert {fact["citations"][0].split(":")[-1] for fact in facts} == {"0]", "49]"}
+    finally:
+        workspace_scope.reset(token)

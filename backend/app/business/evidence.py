@@ -133,12 +133,18 @@ def normalize(p: Proposal, line: str) -> dict[str, StandardValue]:
     return {key: value}
 
 
-def validate(source: Source, p: Proposal, blocked: set[int]) -> list[Fact]:
+def validate(
+    source: Source, p: Proposal, blocked: set[int], *, allowed: range | None = None, fresh: int = 0
+) -> list[Fact]:
     ids = list(dict.fromkeys(p.sentence_ids))
     if not ids or any(i < 0 or i >= len(source.sentences) for i in ids):
         raise ValueError("invalid_citation")
     if blocked.intersection(ids):
         raise ValueError("suspicious_instruction")
+    if allowed is not None and any(i not in allowed for i in ids):
+        raise ValueError("outside_section")
+    if not any(i >= fresh for i in ids):
+        raise ValueError("context_only")
     try:
         results = [normalize(p, source.sentences[i]) for i in ids]
         if any(result != results[0] for result in results):

@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from app.agents.collection_planner import CollectionPlanner
 from app.agents.fact_extractor import FactExtractor
+from app.business.sections import MAX_CHARS, MAX_LINES, OUTPUT_TOKENS, OVERLAP, PAGE_CALLS
 from app.core.config import Settings
 from app.llm.base import LLMResponse, ModelTier
 from app.llm.context import llm_call_context
@@ -40,7 +41,14 @@ async def manifest(config: Settings) -> Row:
         models = {m["name"]: m["digest"] for m in response.json()["models"]}
     prompts = ROOT.parent / "app/agents/prompts"
     return dict(
-        version=1,
+        version=2,
+        sections=dict(
+            lines=MAX_LINES,
+            characters=MAX_CHARS,
+            output=OUTPUT_TOKENS,
+            overlap=OVERLAP,
+            calls=PAGE_CALLS,
+        ),
         revision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
         changes=hashlib.sha256(
             subprocess.check_output(["git", "diff", "HEAD", "--", "app", "evals"], cwd=ROOT.parent)
@@ -133,6 +141,21 @@ def page_miss(page: Row, ids: list[int]) -> str:
         return "read_failed"
     if set(ids) & set(page["blocked_ids"]):
         return "blocked_evidence"
+    if "sections" in page:
+        matches = [
+            s
+            for s in page["sections"]
+            if all(s["start"] <= i < s["end"] for i in ids) and any(i >= s["fresh"] for i in ids)
+        ]
+        if not matches:
+            return "outside_processed_sections"
+        if len(matches) == 1:
+            section = matches[0]
+            if section.get("error"):
+                return section["error"]
+            if section.get("proposed") == 0:
+                return "no_proposals"
+        return "unknown"
     if page.get("error"):
         return page["error"]
     if page.get("proposed") == 0:

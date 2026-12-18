@@ -19,13 +19,14 @@ from app.business.evidence import suspicious
 from app.business.extractor import Extraction, extract
 from app.business.models import Source
 from app.business.reader import Reader
+from app.business.sections import PagePlan, Section
 from app.core.config import Settings
 from app.llm.context import call_context
 from app.observability.client import ObservedClient
 from app.observability.ledger import Ledger
 from app.storage.business_jobs import claim
 from app.storage.reviews import ReviewRepository
-from app.workflows.business_collection import Collection, Flow, collect
+from app.workflows.business_collection import Collection, collect
 from evals.benchmarks.fact_sheet.diagnostics import (
     MeasuredOllama,
     Row,
@@ -77,42 +78,61 @@ class TimedCollection(Collection):
     pages: list[Row]
     measurements: MeasuredOllama
 
-    async def extract_page(self, source: Source) -> Extraction:
+    async def process_page(self, source: Source, plan: PagePlan) -> None:
         blocked = [i for i, s in enumerate(source.sentences) if suspicious(s)]
-        start = len(self.measurements.trace)
         page: Row = dict(
             source_id=source.doc_id,
             status=source.read_status,
             blocked_ids=blocked,
             blocked=len(blocked),
             submitted=0,
-            before=len(self.job.state.facts),
+            proposed=0,
+            accepted=0,
+            normalized=0,
+            rejected_keys={},
+            sections=[],
+            omitted=plan.omitted,
+            oversized=plan.oversized,
         )
         self.pages.append(page)
-        rejected: dict[str, str] = {}
-        page["rejected_keys"] = rejected
+        try:
+            await super().process_page(source, plan)
+        finally:
+            page["duplicates"] = plan.before + page["normalized"] - len(self.job.state.facts)
+
+    async def extract_section(self, source: Source, section: Section) -> Extraction:
+        page = self.pages[-1]
+        index = len(self.measurements.trace)
+        row: Row = dict(
+            **section.model_dump(), call_index=index, characters=len(section.render(source))
+        )
+        page["sections"].append(row)
 
         def reject(proposal: Proposal, reason: str) -> None:
-            rejected[proposal_key(proposal.model_dump(), proposal.sentence_ids)] = reason
+            page["rejected_keys"][proposal_key(proposal.model_dump(), proposal.sentence_ids)] = (
+                reason
+            )
 
         try:
-            result = await extract(source, self.client, on_rejection=reject)
+            result = await extract(source, self.client, section=section, on_rejection=reject)
         except (Exception, asyncio.CancelledError) as exc:
-            page["error"] = type(exc).__name__
+            row["error"] = type(exc).__name__
             raise
         finally:
-            if len(self.measurements.trace) > start:
-                page["call_index"] = start
-                page["submitted"] = len(source.sentences) - len(blocked)
-                failure = self.measurements.trace[start]["error"]
-                if failure:
-                    page["error"] = failure
-        page.update(
+            if len(self.measurements.trace) > index:
+                page["submitted"] += section.end - section.fresh
+                if failure := self.measurements.trace[index]["error"]:
+                    row["error"] = failure
+        row.update(
             proposed=result.proposed,
             accepted=result.accepted,
             normalized=len(result.facts),
             rejected=dict(result.rejected),
         )
+        for key in ("proposed", "accepted", "normalized"):
+            page[key] += row[key]
+        if self.first is None and result.facts:
+            self.first = perf_counter() - self.started
         return result
 
     first: float | None = None
@@ -124,16 +144,6 @@ class TimedCollection(Collection):
         result = await super().plan()
         calls = self.job.model_calls - before
         self.invalid_decisions += max(0, calls - int(not self.job.state.fallback))
-        return result
-
-    async def evaluate(self, state: Flow) -> Flow:
-        before = len(self.pages)
-        result = await super().evaluate(state)
-        if len(self.pages) > before and "normalized" in self.pages[-1]:
-            page = self.pages[-1]
-            page["duplicates"] = page["before"] + page["normalized"] - len(self.job.state.facts)
-        if self.first is None and self.job.state.facts:
-            self.first = perf_counter() - self.started
         return result
 
 

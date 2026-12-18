@@ -20,6 +20,7 @@ from app.business.extractor import Extraction, extract
 from app.business.merge import conflicts, merge
 from app.business.models import Source
 from app.business.reader import Reader, priority
+from app.business.sections import PagePlan, Section, input_bytes, plan_sections
 from app.llm.base import LLMError, LLMOutputError, LLMTransientError
 from app.llm.context import call_context
 from app.observability.client import ObservedClient
@@ -28,6 +29,10 @@ from app.storage.business_jobs import Job, claim, finish, load_source, restore, 
 logger = logging.getLogger(__name__)
 MAX_CALLS = 50
 MAX_PAGES = 25
+
+
+def safe_label(text: str) -> str:
+    return "" if suspicious(text) else text
 
 
 def stop_reason(job: Job) -> str | None:
@@ -94,7 +99,11 @@ class Collection:
                 coverage=coverage(job.business_type, state.facts).model_dump(),
                 disagreements=[options[0].name for options in disputes.values()],
                 available_pages=[
-                    dict(id=i, path=url.path[:160], title=self.reader.labels.get(str(url), ""))
+                    dict(
+                        id=i,
+                        path=safe_label(url.path[:160]),
+                        title=safe_label(self.reader.labels.get(str(url), "")),
+                    )
                     for i, url in enumerate(urls, 1)
                 ],
             )
@@ -125,10 +134,14 @@ class Collection:
                 checkpoint.warnings.append("Using fixed page priorities.")
             else:
                 checkpoint.skipped["interrupted"] += 1
-                checkpoint.processing = None
+                if checkpoint.page_plan:
+                    checkpoint.page_plan.outcomes.append("interrupted")
+                else:
+                    # A reservation made by an earlier, whole-page worker.
+                    checkpoint.processing = None
             checkpoint.in_flight = None
             await save(self.conn, job)
-        if checkpoint.processing and job.model_calls < MAX_CALLS:
+        if checkpoint.processing and (checkpoint.page_plan or job.model_calls < MAX_CALLS):
             return {"phase": "extract"}
         checkpoint.stop = stop_reason(job)
         if checkpoint.stop:
@@ -164,48 +177,78 @@ class Collection:
         await save(self.conn, job, source)
         return {"phase": "extract"}
 
-    async def extract_page(self, source: Source) -> Extraction:
-        return await extract(source, self.client)
+    async def extract_section(self, source: Source, section: Section) -> Extraction:
+        return await extract(source, self.client, section=section)
 
-    async def evaluate(self, state: Flow) -> Flow:
+    async def process_page(self, source: Source, plan: PagePlan) -> None:
         job = self.job
         checkpoint = job.state
-        assert checkpoint.processing
-        source = await load_source(self.conn, job, checkpoint.processing)
-        successful = False
-        result = Extraction(source_id=source.doc_id, warnings=source.warnings.copy())
-        if source.read_status != "ok" or not any(not suspicious(s) for s in source.sentences):
-            result = await self.extract_page(source)
-            checkpoint.skipped["unreadable" if source.read_status != "ok" else "blocked"] += 1
-        else:
+        for section in plan.sections[len(plan.outcomes) :]:
+            if job.model_calls >= MAX_CALLS:
+                remaining = len(plan.sections) - len(plan.outcomes)
+                checkpoint.skipped["call_limit"] += remaining
+                plan.outcomes.extend(["call_limit"] * remaining)
+                break
+            # The same transaction stores the plan and reserves the next ordinal.
             await self.reserve()
             try:
-                result = await self.extract_page(source)
+                result = await self.extract_section(source, section)
             except TimeoutError:
-                checkpoint.skipped["timeout"] += 1
+                reason = "timeout"
             except LLMOutputError:
-                checkpoint.skipped["invalid_response"] += 1
+                reason = "invalid_response"
             except LLMTransientError as exc:
                 reason = (
                     "timeout"
                     if isinstance(exc.__cause__, (TimeoutError, httpx.TimeoutException))
                     else "unavailable"
                 )
-                checkpoint.skipped[reason] += 1
             else:
-                successful = True
-                checkpoint.readable += 1
+                reason = "ok"
+                if "ok" not in plan.outcomes:
+                    checkpoint.readable += 1
+                checkpoint.sections_done += 1
+                checkpoint.rejected.update(result.rejected)
+                checkpoint.facts = merge([*checkpoint.facts, *result.facts])
+            if reason != "ok":
+                checkpoint.skipped[reason] += 1
             checkpoint.in_flight = None
-        checkpoint.warnings.extend(result.warnings)
-        checkpoint.rejected.update(result.rejected)
-        facts = merge([*checkpoint.facts, *result.facts])
-        progress = checkpoint.new_links or len(facts) > len(checkpoint.facts)
-        if progress:
+            plan.outcomes.append(reason)
+            await save(self.conn, job)
+
+    async def evaluate(self, state: Flow) -> Flow:
+        job = self.job
+        checkpoint = job.state
+        assert checkpoint.processing
+        source = await load_source(self.conn, job, checkpoint.processing)
+        plan = checkpoint.page_plan
+        if plan is None:
+            plan = plan_sections(source, input_bytes(self.client))
+            plan.before = len(checkpoint.facts)
+            checkpoint.page_plan = plan
+            checkpoint.schema_version = 3
+            checkpoint.warnings.extend(source.warnings)
+            if plan.blocked:
+                checkpoint.warnings.append("Skipped possible instructions for AI.")
+            if plan.oversized:
+                checkpoint.skipped["oversized"] += plan.oversized
+            if plan.omitted:
+                checkpoint.omitted_lines += plan.omitted
+                checkpoint.skipped["section_limit"] += 1
+            if source.read_status != "ok":
+                checkpoint.skipped["unreadable"] += 1
+            elif not plan.sections and not plan.oversized:
+                checkpoint.skipped["blocked"] += 1
+        elif plan.fingerprint != source.fingerprint:
+            raise ValueError("Saved section plan does not match source")
+        await self.process_page(source, plan)
+        if checkpoint.new_links or len(checkpoint.facts) > plan.before:
             checkpoint.stagnant = 0
-        elif successful:
+        elif "ok" in plan.outcomes:
             checkpoint.stagnant += 1
-        checkpoint.facts = facts
+        checkpoint.section_results[source.doc_id] = plan.outcomes
         checkpoint.processing = None
+        checkpoint.page_plan = None
         await save(self.conn, job)
         return {"phase": "route"}
 
@@ -238,7 +281,12 @@ async def collect(graph: Collection) -> str | None:
             raise
         await restore(graph.conn, job)
         job.state.stop = "time_limit"
-        if job.state.processing or job.state.selected:
+        if plan := job.state.page_plan:
+            unfinished = len(plan.sections) - len(plan.outcomes)
+            if unfinished:
+                job.state.skipped["timeout"] += unfinished
+                plan.outcomes.extend(["timeout"] * unfinished)
+        elif job.state.processing or job.state.selected:
             job.state.skipped["timeout"] += 1
         job.state.in_flight = None
     except LLMError:

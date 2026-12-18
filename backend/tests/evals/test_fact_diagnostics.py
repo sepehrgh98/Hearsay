@@ -10,9 +10,9 @@ from ollama import ChatResponse
 
 from app.business.fetch import Site
 from app.business.html import parse_html
+from app.business.sections import plan_sections
 from app.business.sentences import paste
 from app.core.config import Settings
-from app.llm.base import LLMTransientError
 from app.observability.client import ObservedClient
 from app.observability.ledger import Ledger
 from app.storage.business_jobs import Checkpoint, outcome
@@ -39,6 +39,7 @@ def replay(monkeypatch: pytest.MonkeyPatch, responses: list):
     monkeypatch.setattr(model._sdk, "chat", AsyncMock(side_effect=responses))
     job = Mock()
     job.state = Checkpoint()
+    job.model_calls = 0
     graph = TimedCollection(Mock(), job, ObservedClient(model, Mock(spec=Ledger), config), Mock())
     graph.pages = []
     graph.measurements = model
@@ -53,8 +54,9 @@ def response(content: str) -> ChatResponse:
 
 async def test_failed_attempt_is_private(monkeypatch):
     graph = replay(monkeypatch, [httpx.ReadTimeout("secret")])
-    with pytest.raises(LLMTransientError):
-        await graph.extract_page(paste("Secret bakery"))
+    source = paste("Secret bakery")
+    monkeypatch.setattr("app.workflows.business_collection.save", AsyncMock())
+    await graph.process_page(source, plan_sections(source, 9000))
     assert graph.measurements.trace[0]["attempts"] == 1
     assert page_miss(graph.pages[0], [0]) == "timeout"
     assert "secret" not in json.dumps([graph.pages, graph.measurements.trace]).lower()
@@ -69,7 +71,7 @@ async def test_retry_and_stage_counts(monkeypatch):
     )
     item = dict(category="menu", name="Loaf", value="$8.50", sentence_ids=[0])
     payload = json.dumps(dict(facts=[item, item, dict(item, value="$99")]))
-    graph = replay(monkeypatch, [response("invalid"), response(payload)])
+    graph = replay(monkeypatch, [response("invalid"), response(payload), response('{"facts":[]}')])
     graph.job.state.processing = UUID(source.doc_id)
     graph.job.state.rejected = Counter()
     graph.job.state.readable = 0
@@ -103,7 +105,7 @@ async def test_retry_and_stage_counts(monkeypatch):
         normalized=2,
         duplicates=1,
         published=1,
-        attempts=2,
+        attempts=3,
     )
     assert stages(dict(report, error="timeout"))["published"] == 0
     assert page_miss(graph.pages[0], [0]) == "unknown"
@@ -146,6 +148,27 @@ async def test_replay_recovers_without_credit_for_skipped_pages(monkeypatch):
         assert outcome(graph.job) == ("extraction_failed" if step == 0 else None)
         assert not graph.job.state.complete
     assert graph.job.state.stagnant == 1
-    assert graph.pages[0]["error"] == "timeout"
+    assert graph.pages[0]["sections"][0]["error"] == "timeout"
     assert graph.pages[1]["duplicates"] == 0
     assert graph.job.model_calls == 2
+
+
+@pytest.mark.parametrize("used", [0, 49])
+async def test_section_limits_and_coverage(monkeypatch, used):
+    graph = replay(monkeypatch, [response('{"facts":[]}') for _ in range(4)])
+    source = paste("Loaf $8\n" * 100)
+    graph.job.model_calls = used
+    graph.job.state.processing = UUID(source.doc_id)
+    monkeypatch.setattr(
+        "app.workflows.business_collection.load_source", AsyncMock(return_value=source)
+    )
+    monkeypatch.setattr("app.workflows.business_collection.save", AsyncMock())
+    await graph.evaluate({"phase": "extract"})
+    state = graph.job.state
+    assert graph.job.model_calls == min(50, used + 4)
+    assert state.stagnant == state.readable == 1
+    assert state.omitted_lines == 10 and state.skipped["section_limit"] == 1
+    assert state.skipped["call_limit"] == (3 if used else 0)
+    assert not outcome(graph.job) and state.complete is False
+    assert page_miss(graph.pages[0], [98]) == "outside_processed_sections"
+    assert page_miss(graph.pages[0], [0]) == "no_proposals"

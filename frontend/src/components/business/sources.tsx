@@ -194,7 +194,9 @@ export function Progress({ job }: { job: Job }) {
         max={Math.max(job.pages_discovered, 1)}
       />
       <p role="status">
-        {job.pages_read} of {job.pages_discovered} pages · {job.facts_found} facts found
+        {job.pages_read} of {job.pages_discovered} pages
+        {!!job.sections_done && <> · {job.sections_done} {job.sections_done === 1 ? "section" : "sections"} read</>}
+        {" "}· {job.facts_found} facts found
       </p>
       <details open className="my-5 border-y py-4">
         <summary className="cursor-pointer font-medium">Activity</summary>

@@ -10,11 +10,16 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from app.business.models import Fact, Source
+from app.business.sections import PagePlan
 from app.storage.business_facts import Missing, Sheet, rows, source_row
 
 
 class Checkpoint(BaseModel):
-    schema_version: Literal[1, 2] = 1
+    schema_version: Literal[1, 2, 3] = 1
+    page_plan: PagePlan | None = None
+    section_results: dict[str, list[str]] = Field(default_factory=dict)
+    sections_done: int = 0
+    omitted_lines: int = 0
     start_revision: int | None = None
     in_flight: Literal["planner", "extract"] | None = None
     skipped: Counter[str] = Field(default_factory=Counter)
@@ -66,7 +71,7 @@ async def claim(conn: AsyncConnection) -> Job | None:
             """
             UPDATE business_read_jobs j SET status='running',started_at=coalesce(started_at,now()),
                 state=CASE WHEN j.status='queued' AND NOT (j.state ? 'start_revision')
-                    THEN j.state||jsonb_build_object('start_revision',b.revision,'schema_version',2)
+                    THEN j.state||jsonb_build_object('start_revision',b.revision,'schema_version',3)
                     ELSE j.state END
             FROM businesses b WHERE j.id=%s AND j.business_id=b.id
                 AND j.status IN ('queued','running')

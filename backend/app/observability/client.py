@@ -17,6 +17,7 @@ from app.observability.ledger import CallRecord, Ledger, capture_timings
 
 class ObservedClient(LLMClient):
     def __init__(self, client: LLMClient, ledger: Ledger, settings: Settings) -> None:
+        self.context_window = settings.ollama_num_ctx
         self._client = client
         self._ledger = ledger
         self._provider = settings.llm_provider
