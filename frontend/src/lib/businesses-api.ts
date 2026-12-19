@@ -34,12 +34,14 @@ export type Source = {
   job_id: string | null;
 };
 export type Interval = { open: string; close: string };
+export type EvidenceGroup = { line: string } | { item: string; price: string };
 export type Value = {
   category: string;
   name: string;
   display_value: string;
   standard_value: Interval[] | boolean | string | { amount: string; currency: string | null };
   citations: string[];
+  evidence_groups?: EvidenceGroup[] | null;
 };
 export type Fact = Value & { id: string };
 export type Version = { version: number; confirmed_at: string; confirmed_by: string };

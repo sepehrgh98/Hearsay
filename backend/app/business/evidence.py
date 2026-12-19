@@ -1,11 +1,12 @@
 """Validate model proposals against source text before normalizing."""
 
 import re
+from collections import Counter
 
 from app.agents.fact_extractor import Proposal
 from app.business.catalog import DIETARY, SERVICES
-from app.business.models import Fact, Source, StandardValue
-from app.business.normalize import hours, price
+from app.business.models import Fact, LineProof, PriceProof, Source, StandardValue
+from app.business.normalize import PRICE, hours, price, quoted_price
 from app.security.injection_detector import InjectionDetector
 
 COMMAND = re.compile(
@@ -36,28 +37,57 @@ def phone(value: str) -> str:
     return ("+" if value.startswith("+") else "") + digits
 
 
-def availability(line: str, key: str) -> bool:
-    if not contains(line, key) or re.search(
-        r"\b(?:maybe|might|ask|limited|except|only|if|may|but|or)\b|\?", line, re.I
+HEADING = re.compile(
+    r"(?:(?:our|fresh|seasonal|daily|all day) )?(?:breakfast|brunch|lunch|dinner|drinks|"
+    r"desserts?|pastries|coffee menu|hours|locations?|contact(?: us)?|starters|mains|"
+    r"sides|specials|beverages|sandwiches|baked goods|food|prices?|home|about(?: us)?|"
+    r"shop|reservations|delivery|pickup|takeout|catering|small|medium|large)|"
+    r".*\b(?:menu|download|pdf|order online|order now|view all|click here|add to cart)\b.*",
+    re.I,
+)
+MENU_CONTEXT = re.compile(
+    r"(?:menu|breakfast|brunch|lunch|dinner|drinks|desserts?|pastries|starters|mains|sides):?", re.I
+)
+
+
+def check_item(name: str) -> None:
+    if HEADING.fullmatch(name.rstrip(":")) or not any(c.isalpha() for c in name):
+        raise ValueError("heading_as_item")
+    if NEGATIVE.search(name) or re.search(
+        r"[/|$€£]|\b(?:or|from|starting at|to)\b|https?:", name, re.I
     ):
-        raise ValueError
+        raise ValueError("ambiguous_pair")
+
+
+def availability(line: str, key: str) -> bool:
+    subject = re.escape(key)
+    if not contains(line, key):
+        raise ValueError("unsupported_scope")
+    phrase = rf"{subject}(?: options?)?"
     if NEGATIVE.search(line):
-        if not re.fullmatch(
-            rf"(?:no {re.escape(key)}(?: available)?|"
-            rf"{re.escape(key)} (?:is )?(?:not available|unavailable)|"
-            rf"we (?:do not|don't) offer {re.escape(key)})[.!]?",
+        if re.fullmatch(
+            rf"(?:no {phrase}(?: available)?|{phrase} (?:is |are )?(?:not available|unavailable)|"
+            rf"we (?:do not|don't) (?:offer|provide|accept) {phrase})[.!]?",
             line,
             re.I,
         ):
-            raise ValueError
-        return False
-    if not re.search(
-        r"\b(?:offer|available|options|provide|order|yes|free|included|accept|welcome)\b",
+            return False
+        raise ValueError("unsupported_scope")
+    if key == "pickup" and re.fullmatch(r"pickup only[.!]?", line, re.I):
+        return True
+    if key == "reservations" and re.fullmatch(
+        r"reservations (?:are )?(?:recommended|welcome|accepted)[.!]?", line, re.I
+    ):
+        return True
+    if re.fullmatch(
+        rf"(?:(?:we )?(?:offer|provide|accept) {phrase}|"
+        rf"(?:free )?{phrase} (?:is |are )?(?:available|included|offered)|"
+        rf"{subject} options|{subject}: yes)[.!]?",
         line,
         re.I,
     ):
-        raise ValueError
-    return True
+        return True
+    raise ValueError("unsupported_scope")
 
 
 def normalize(p: Proposal, line: str) -> dict[str, StandardValue]:
@@ -75,20 +105,11 @@ def normalize(p: Proposal, line: str) -> dict[str, StandardValue]:
             raise ValueError
         return {day: slots for day, slots in hours(line).items()}
     if p.category == "menu":
-        if re.fullmatch(r"(?:view |full |our |download )?menu(?: pdf)?", key):
-            raise ValueError
-        if NEGATIVE.search(line) or not contains(line, p.name):
-            raise ValueError
-        if key == value.casefold():
-            if key != line.casefold():
-                raise ValueError
+        check_item(p.name)
+        if line.casefold() == key == value.casefold():
             return {p.name: value}
-        if not re.search(
-            r"(?<!\w)" + re.escape(p.name) + r"[\s.:…–—-]+" + re.escape(value) + r"(?![\w.]|,\d)",
-            line,
-            re.I,
-        ):
-            raise ValueError
+        if not re.fullmatch(re.escape(p.name) + r"[\s.:…–—-]+" + re.escape(value), line, re.I):
+            raise ValueError("price_mismatch")
         return {p.name: price(value)}
     if p.category in ("services", "dietary"):
         if key == "delivery provider" and p.category == "services":
@@ -100,10 +121,10 @@ def normalize(p: Proposal, line: str) -> dict[str, StandardValue]:
         if key not in (SERVICES if p.category == "services" else DIETARY):
             raise ValueError
         answer = availability(line, key)
-        if value.casefold() == key and not answer:
-            raise ValueError
+        if bool(NEGATIVE.search(value)) == answer:
+            raise ValueError("negation_mismatch")
         if value.casefold() != key and availability(value, key) != answer:
-            raise ValueError
+            raise ValueError("negation_mismatch")
         return {key: answer}
     if NEGATIVE.search(line):
         raise ValueError
@@ -133,31 +154,112 @@ def normalize(p: Proposal, line: str) -> dict[str, StandardValue]:
     return {key: value}
 
 
-def validate(
-    source: Source, p: Proposal, blocked: set[int], *, allowed: range | None = None, fresh: int = 0
-) -> list[Fact]:
-    ids = list(dict.fromkeys(p.sentence_ids))
+def check_ids(
+    source: Source, ids: list[int], blocked: set[int], allowed: range | None, fresh: int
+) -> None:
     if not ids or any(i < 0 or i >= len(source.sentences) for i in ids):
         raise ValueError("invalid_citation")
-    if blocked.intersection(ids):
-        raise ValueError("suspicious_instruction")
     if allowed is not None and any(i not in allowed for i in ids):
         raise ValueError("outside_section")
+    if blocked.intersection(ids) or any(suspicious(source.sentences[i]) for i in ids):
+        raise ValueError("suspicious_instruction")
     if not any(i >= fresh for i in ids):
         raise ValueError("context_only")
+
+
+def split_price(
+    source: Source,
+    p: Proposal,
+    blocked: set[int],
+    allowed: range | None,
+    fresh: int,
+    rejected: Counter[str],
+) -> Fact:
+    if p.category != "menu" or p.sentence_ids:
+        raise ValueError("invalid_schema")
+    proofs = []
+    last = "invalid_schema"
+    for pair in p.evidence:
+        try:
+            if pair is None:
+                raise ValueError("invalid_schema")
+            i, j = pair.item, pair.price
+            check_ids(source, [i, j], blocked, allowed, fresh)
+            if j != i + 1:
+                raise ValueError("ambiguous_pair")
+            item, amount = source.sentences[i], source.sentences[j]
+            check_item(item)
+            if item.casefold() != p.name.casefold():
+                raise ValueError("ambiguous_pair")
+            if j + 1 < len(source.sentences) and PRICE.fullmatch(source.sentences[j + 1]):
+                raise ValueError("ambiguous_pair")
+            quoted_price(amount, p.value)
+        except ValueError as exc:
+            last = str(exc) or "price_mismatch"
+            rejected[last] += 1
+            continue
+        proof = PriceProof(item=f"[{source.doc_id}:{i}]", price=f"[{source.doc_id}:{j}]")
+        if proof not in proofs:
+            proofs.append(proof)
+    if not proofs:
+        raise ValueError(last)
+    return Fact(
+        category="menu",
+        name=p.name,
+        display_value=p.value,
+        standard_value=price(p.value),
+        citations=[ref for proof in proofs for ref in (proof.item, proof.price)],
+        evidence_groups=proofs,
+    )
+
+
+def validate(
+    source: Source,
+    p: Proposal,
+    blocked: set[int],
+    *,
+    allowed: range | None = None,
+    fresh: int = 0,
+    rejected_groups: Counter[str] | None = None,
+) -> list[Fact]:
+    if p.evidence:
+        return [
+            split_price(
+                source,
+                p,
+                blocked,
+                allowed,
+                fresh,
+                rejected_groups if rejected_groups is not None else Counter(),
+            )
+        ]
+    ids = list(dict.fromkeys(p.sentence_ids))
+    check_ids(source, ids, blocked, allowed, fresh)
     try:
         results = [normalize(p, source.sentences[i]) for i in ids]
         if any(result != results[0] for result in results):
             raise ValueError
-    except ValueError:
-        raise ValueError("unsupported_value") from None
+        if p.category == "menu" and p.name.casefold() == p.value.casefold():
+            for i in ids:
+                if (
+                    i == 0
+                    or (allowed is not None and i - 1 not in allowed)
+                    or not MENU_CONTEXT.fullmatch(source.sentences[i - 1])
+                ):
+                    raise ValueError("insufficient_context")
+                if i + 1 < len(source.sentences) and PRICE.fullmatch(source.sentences[i + 1]):
+                    raise ValueError("price_mismatch")
+    except ValueError as exc:
+        raise ValueError(str(exc) or "unsupported_value") from None
+    citations = [f"[{source.doc_id}:{i}]" for i in ids]
     return [
         Fact(
             category=p.category,
             name=name,
             display_value=p.value,
             standard_value=value,
-            citations=[f"[{source.doc_id}:{i}]" for i in ids],
+            citations=citations,
+            evidence_groups=[LineProof(line=ref) for ref in citations],
         )
         for name, value in results[0].items()
     ]

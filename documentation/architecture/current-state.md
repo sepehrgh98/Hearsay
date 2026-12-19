@@ -14,7 +14,7 @@ The code implements the EditoralFlow engine. [Hearsay](../product/ai-visibility-
 `app/storage/reviews.py` loads `business_schema.sql` under the existing schema lock.
 `app/storage/businesses.py` creates, lists and deletes businesses for one verified editor or the local user (NULL). Its sheet query reads sources, draft facts and the latest numbered confirmation through the same owner filter. Deleting a business cascades to all three child tables.
 
-Source IDs become Document IDs. Sentence positions start at zero in Python. Draft citations are text arrays and confirmed facts are separate JSON snapshots. BusinessStore.save_source appends a new snapshot only for the owner, leaving confirmations untouched. `tests/integration/test_businesses.py` checks isolation, snapshot reads and deletion in Postgres.
+Source IDs become Document IDs. Sentence positions start at zero in Python. Draft citations are text arrays with optional JSONB evidence groups. Confirmed facts are separate JSON snapshots. BusinessStore.save_source appends a new snapshot only for the owner, leaving confirmations untouched. `tests/integration/test_businesses.py` checks isolation, snapshot reads and deletion in Postgres.
 
 ## Website reader
 
@@ -30,6 +30,8 @@ In `backend/app/business/`, open `Reader(start)` as an async context manager. It
 `app/business/extractor.py` accepts one Source and an ObservedClient. Phase 7 candidate screening and additional command patterns exclude suspect sentences while retaining original indices. The fast agent in `app/agents/fact_extractor.py` uses BaseAgent’s untrusted tags and structured output. Ledger records use source `business` or preserve `eval`. The schema upgrades existing source constraints on initialization.
 
 `evidence.py` checks each referenced sentence, including product and price adjacency, schedule text and explicit negatives. `normalize.py` expands schedules by weekday, treats an empty interval list as closed and preserves overnight ranges. Unqualified dollars have no currency code. Phone digits retain an explicit international prefix. Unsupported formats are dropped. Rejection counts distinguish malformed items, invalid citations, instruction passages and unsupported values.
+
+[Grouped evidence](../decisions/0068-grouped-evidence.md) supports one-line proofs and adjacent item and price pairs. Prompt version 2 supplies the roles. Code supplies the source ID and checks every pair independently. The API retains flat citations and includes `evidence_groups` when present. The source panel highlights the item and price together. Older facts keep their single-line links. The job detail endpoint separates rejected groups from rejected proposals. Availability claims must preserve scope and negation.
 
 `catalog.py` and `coverage.py` track missing fields by business type. Confirmed data is untouched. The extractor returns proposals that passed checks in memory. The worker merges the results and stores the draft or suggestions. See `tests/business/test_extractor.py` for examples.
 

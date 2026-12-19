@@ -38,6 +38,12 @@ Use the same run name for both modes and comparison. New files live under `backe
 
 Keep all outputs, including hashes and review files, private. Old reports still score without stage measurements.
 
+## Checking paired evidence
+
+For each new menu prediction review each group separately. For example, `{"item":"[A:11]","price":"[A:12]"}` means both lines from source A are needed together. A second group is independent evidence. The scorer verifies the flat citation list against the groups, checks the direction and distance between roles and parses amount and currency separately from production code. Review the nearby text for headings, competing products and location. Flat Phase 11 reports retain the original scoring path.
+
+Compare `rejected_groups` with `rejected` in each business report. A proposal with a valid pair and a swapped pair contributes one failed group and one accepted proposal. A proposal with no surviving pair contributes a rejected proposal as well. Do not sum these counters. Use a new experiment name for the version 2 prompt.
+
 ## Review and interpretation
 
 The local `comparison.json` includes aggregate, category and business results. The scorer normalizes formatting independently, pairs facts one-to-one and checks every cited line. It distinguishes missed pages from pages read without a match. Rejection totals identify possible causes but cannot attribute a specific missing fact to a model or validator without more evidence.

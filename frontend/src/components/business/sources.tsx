@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { get, citation, date, errorText, type Source, type Value, type Job } from "@/lib/businesses-api";
 
 type Snapshot = Source & { sentences: string[] };
-type Point = { id: string; index?: number };
+type Point = { id: string; index?: number; priceIndex?: number };
 const Evidence = createContext<{ bid: string; sources: Source[]; open: (point: Point) => void }>({
   bid: "",
   sources: [],
@@ -59,7 +59,7 @@ function Panel({ point, close }: { point: Point; close: () => void }) {
   const { snapshot: s, error } = useSnapshot(bid, point.id);
   useEffect(() => {
     if (s) document.getElementById("quoted-line")?.scrollIntoView({ block: "center" });
-  }, [s]);
+  }, [s, point.index]);
   return (
     <Dialog
       open
@@ -94,11 +94,14 @@ function Panel({ point, close }: { point: Point; close: () => void }) {
                   id={i === point.index ? "quoted-line" : undefined}
                   className={
                     "flex gap-4 rounded-lg p-3 leading-6 " +
-                    (i === point.index ? "bg-supported-bg font-medium text-supported" : "")
+                    (i === point.index || i === point.priceIndex ? "bg-supported-bg font-medium text-supported" : "")
                   }
                 >
                   <span className="w-6 shrink-0 text-xs tabular-nums text-muted-foreground">{i}</span>
                   <span className="min-w-0 break-words">{line}</span>
+                  {point.priceIndex !== undefined && (i === point.index || i === point.priceIndex) && (
+                    <span className="ml-auto text-xs font-medium">{i === point.index ? "Item" : "Price"}</span>
+                  )}
                 </p>
               ))}
             </div>
@@ -108,22 +111,30 @@ function Panel({ point, close }: { point: Point; close: () => void }) {
     </Dialog>
   );
 }
-function Quote({ id, index }: { id: string; index: number }) {
+function Quote({ id, index, priceIndex }: { id: string; index: number; priceIndex?: number }) {
   const { bid } = useContext(Evidence);
   const { snapshot, error } = useSnapshot(bid, id);
   return (
     <p className="break-words text-sm text-muted-foreground">
-      {snapshot ? "“" + snapshot.sentences[index] + "”" : error || "Loading quote…"}
+      {snapshot ? (
+        <>
+          “{snapshot.sentences[index]}”
+          {priceIndex !== undefined && <> · “{snapshot.sentences[priceIndex]}”</>}
+        </>
+      ) : error || "Loading quote…"}
     </p>
   );
 }
 export function EvidenceLinks({ fact, quote = false }: { fact: Value; quote?: boolean }) {
   const { sources, open } = useContext(Evidence);
+  const groups = fact.evidence_groups ?? fact.citations.map((line) => ({ line }));
   return (
     <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1">
-      {fact.citations.map((ref) => {
-        const point = citation(ref),
-          s = sources.find((row) => row.id === point.id);
+      {groups.map((group) => {
+        const ref = "line" in group ? group.line : group.item;
+        const priceIndex = "price" in group ? citation(group.price).index : undefined;
+        const point = { ...citation(ref), priceIndex };
+        const s = sources.find((row) => row.id === point.id);
         return (
           <div key={ref} className="min-w-0 max-w-full">
             {quote && <Quote {...point} />}
@@ -132,6 +143,9 @@ export function EvidenceLinks({ fact, quote = false }: { fact: Value; quote?: bo
               onClick={() => open(point)}
             >
               <span className="truncate">{s ? label(s) : "Source"}</span>
+              {priceIndex !== undefined && (
+                <span className="shrink-0">· Lines {point.index}–{priceIndex}</span>
+              )}
               <ArrowUpRight size={13} className="shrink-0" />
             </button>
           </div>

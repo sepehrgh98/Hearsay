@@ -209,6 +209,7 @@ class Collection:
                     checkpoint.readable += 1
                 checkpoint.sections_done += 1
                 checkpoint.rejected.update(result.rejected)
+                checkpoint.rejected_groups.update(result.rejected_groups)
                 checkpoint.facts = merge([*checkpoint.facts, *result.facts])
             if reason != "ok":
                 checkpoint.skipped[reason] += 1

@@ -22,10 +22,25 @@ class Source(Document):
 type StandardValue = str | bool | dict[str, str | None] | list[dict[str, str]]
 
 
+class LineProof(BaseModel, frozen=True, extra="forbid"):
+    line: str
+
+
+class PriceProof(BaseModel, frozen=True, extra="forbid"):
+    item: str
+    price: str
+
+
+type EvidenceGroup = LineProof | PriceProof
+
+
 class Fact(BaseModel):
     category: str
     name: str
     display_value: str
     standard_value: StandardValue
     citations: list[str] = Field(min_length=1)
+    evidence_groups: list[EvidenceGroup] | None = Field(
+        default=None, exclude_if=lambda groups: groups is None
+    )
     status: Literal["found"] = "found"

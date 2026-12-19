@@ -16,6 +16,7 @@ class Extraction(BaseModel):
     facts: list[Fact] = Field(default_factory=list)
     proposed: int = 0
     accepted: int = 0
+    rejected_groups: Counter[str] = Field(default_factory=Counter)
     rejected: Counter[str] = Field(default_factory=Counter)
     warnings: list[str] = Field(default_factory=list)
 
@@ -59,7 +60,14 @@ async def extract(
             report.rejected["invalid_schema"] += 1
             continue
         try:
-            facts = validate(source, proposal, blocked, allowed=allowed, fresh=section.fresh)
+            facts = validate(
+                source,
+                proposal,
+                blocked,
+                allowed=allowed,
+                fresh=section.fresh,
+                rejected_groups=report.rejected_groups,
+            )
         except ValueError as exc:
             report.rejected[str(exc)] += 1
             if on_rejection is not None:

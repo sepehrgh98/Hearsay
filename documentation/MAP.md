@@ -98,6 +98,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0065](decisions/0065-fact-sheet-diagnostics.md) | Isolate benchmark runs and measure extraction losses | accepted |
 | [0066](decisions/0066-partial-reads.md) | Keep verified work after an incomplete read | accepted |
 | [0067](decisions/0067-bounded-extraction.md) | Bound business extraction requests and resume by section | accepted |
+| [0068](decisions/0068-grouped-evidence.md) | Verify item and price evidence together and preserve legacy citations | accepted |
 
 ### Phases
 
@@ -118,7 +119,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 9 Editor memory | [phase-9-editor-memory.md](phases/phase-9-editor-memory.md) | merged (PR #21). Outcome covers scores and limitations |
 | 10 Hearsay README and product design | [phase-10-hearsay-readme.md](phases/phase-10-hearsay-readme.md) | done on `phase-10` ([README](../README.md) and [brand assets](images/brand/)) |
 | 11 Business fact sheet | [phase-11-business-fact-sheet.md](phases/phase-11-business-fact-sheet.md) | in progress, storage, [reader](architecture/current-state.md#website-reader), [extraction](architecture/current-state.md#business-fact-extraction) [business API and worker](architecture/current-state.md#business-api-and-worker) and [Business screen](architecture/current-state.md#business-screen) complete. Provisional evaluation, quality gate open |
-| 11.5 Extraction reliability | [Design](phases/phase-11.5-extraction-reliability.md) | In progress. Diagnostics, recovery and bounded extraction complete. Menu evidence next. |
+| 11.5 Extraction reliability | [Design](phases/phase-11.5-extraction-reliability.md) | In progress. Grouped evidence complete. Location isolation next. |
 
 ## Status values
 

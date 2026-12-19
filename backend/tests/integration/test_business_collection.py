@@ -502,3 +502,56 @@ async def test_section_resume(database_url: str, interrupt: bool):
             assert {fact["citations"][0].split(":")[-1] for fact in facts} == {"0]", "49]"}
     finally:
         workspace_scope.reset(token)
+
+
+async def test_grouped_evidence_lifecycle(database_url: str):
+    owner, _ = await editors(database_url)
+    token = workspace_scope.set(WorkspaceScope(editor_id=owner))
+    ledger = Ledger(database_url)
+    proposal = dict(
+        category="menu",
+        name="Almond croissant",
+        value="$5.50",
+        evidence=[dict(item=0, price=1), dict(item=0, price=3)],
+    )
+    fake = FakeLLM(
+        [{"facts": [proposal]}, {"facts": [proposal]}, {"facts": [dict(proposal, value="$6.00")]}]
+    )
+    model = ObservedClient(fake, ledger, Settings.model_construct())
+    try:
+        async with api(database_url) as client, ledger.run():
+            base = "/businesses/" + (await client.post("/businesses", json=BUSINESS)).json()["id"]
+            for _ in range(2):
+                jid = (
+                    await client.post(
+                        base + "/sources", json={"text": "Almond croissant\n$5.50\nTart\n$4.00"}
+                    )
+                ).json()["job_id"]
+                assert await run_next(database_url, model)
+                progress = (await client.get(base + "/reads/" + jid)).json()
+                assert progress["rejected_groups"] == {"ambiguous_pair": 1}
+                assert progress["rejected"] == {}
+            facts = (await client.get(base + "/facts")).json()["facts"]
+            assert len(facts) == 1 and len(facts[0]["evidence_groups"]) == 2
+            assert len(facts[0]["citations"]) == 4
+            assert (await client.post(base + "/confirm?revision=2")).is_success
+            original = (await client.get(base + "/versions/1")).json()
+            assert original["facts"] == facts
+            assert not (await client.get(base + "/facts")).json()["changed"]
+            await client.post(base + "/sources", json={"text": "Almond croissant\n$6.00"})
+            assert await run_next(database_url, model)
+            suggestion = (await client.get(base + "/suggestions")).json()[0]
+            assert len(suggestion["suggested_fact"]["evidence_groups"]) == 1
+            sid = suggestion["id"]
+            assert (await client.post(base + f"/suggestions/{sid}/accept?revision=4")).is_success
+            row = (await client.get(base + "/facts")).json()["facts"][0]
+            assert row["evidence_groups"] == suggestion["suggested_fact"]["evidence_groups"]
+            edit = dict(category="menu", name="Almond croissant", value="$7.00")
+            assert (
+                await client.patch(base + "/facts/" + row["id"] + "?revision=5", json=edit)
+            ).is_success
+            edited = (await client.get(base + "/facts")).json()["facts"][0]
+            assert not edited.get("evidence_groups") and len(edited["citations"]) == 1
+            assert (await client.get(base + "/versions/1")).json() == original
+    finally:
+        workspace_scope.reset(token)

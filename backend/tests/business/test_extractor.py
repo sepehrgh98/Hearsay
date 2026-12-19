@@ -65,24 +65,30 @@ async def test_rejections_and_ledger():
 
 
 @pytest.mark.parametrize(
-    "line,category,name,value",
+    "line,category,name,value,reason",
     [
-        ("Croissant $4.50, Loaf $8.50", "menu", "Croissant", "$8.50"),
-        ("Loaf $8.50", "menu", "Loaf", "$8"),
-        ("Full menu", "menu", "Full menu", "Full menu"),
-        ("Friday 7am–10pm", "hours", "hours", "Friday 7am–11pm"),
-        ("Call 416-555-0123", "basics", "phone", "4165550124"),
-        ("No delivery", "services", "delivery", "delivery"),
-        ("No vegan options", "dietary", "vegan", "vegan options"),
-        ("Delivery available only on Sundays", "services", "delivery", "Delivery available"),
-        ("Vegan options available", "dietary", "gluten-free", "vegan"),
+        ("Croissant $4.50, Loaf $8.50", "menu", "Croissant", "$8.50", "price_mismatch"),
+        ("Loaf $8.50", "menu", "Loaf", "$8", "price_mismatch"),
+        ("Full menu", "menu", "Full menu", "Full menu", "heading_as_item"),
+        ("Friday 7am–10pm", "hours", "hours", "Friday 7am–11pm", "unsupported_value"),
+        ("Call 416-555-0123", "basics", "phone", "4165550124", "unsupported_value"),
+        ("No delivery", "services", "delivery", "delivery", "negation_mismatch"),
+        ("No vegan options", "dietary", "vegan", "vegan options", "negation_mismatch"),
+        (
+            "Delivery available only on Sundays",
+            "services",
+            "delivery",
+            "Delivery available",
+            "unsupported_scope",
+        ),
+        ("Vegan options available", "dietary", "gluten-free", "vegan", "unsupported_scope"),
     ],
 )
-def test_unsupported(line: str, category: str, name: str, value: str):
+def test_unsupported(line: str, category: str, name: str, value: str, reason: str):
     proposal = Proposal.model_validate(
         dict(category=category, name=name, value=value, sentence_ids=[0])
     )
-    with pytest.raises(ValueError, match="unsupported_value"):
+    with pytest.raises(ValueError, match=reason):
         validate(paste(line), proposal, set())
 
 

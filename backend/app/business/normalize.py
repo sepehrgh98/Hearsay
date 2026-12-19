@@ -27,6 +27,18 @@ def price(value: str) -> dict[str, str | None]:
     return {"amount": format(Decimal(amount), ".2f"), "currency": currency}
 
 
+def quoted_price(line: str, value: str) -> dict[str, str | None]:
+    """Parse a complete price line without inferring a currency or accepting a range."""
+    if line != value:
+        raise ValueError("price_mismatch")
+    if not PRICE.fullmatch(line):
+        raise ValueError("ambiguous_pair")
+    try:
+        return price(line)
+    except ValueError:
+        raise ValueError("price_mismatch") from None
+
+
 def clock(value: str) -> str:
     value = value.strip()
     suffix = value[-2:] if value.endswith(("am", "pm")) else ""

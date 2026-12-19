@@ -151,7 +151,8 @@ async def progress(sheet: Current, job_id: UUID):
         """SELECT (to_jsonb(j)-'state')||jsonb_build_object(
         'complete',state->'complete','skipped',state->'skipped',
         'sections_done',state->'sections_done','omitted_lines',state->'omitted_lines',
-        'warnings',state->'warnings','missing',state->'missing','rejected',state->'rejected')
+        'warnings',state->'warnings','missing',state->'missing','rejected',state->'rejected',
+        'rejected_groups',state->'rejected_groups')
         FROM business_read_jobs j WHERE business_id=%s AND id=%s""",
         job_id,
     )

@@ -109,9 +109,13 @@ class TimedCollection(Collection):
         page["sections"].append(row)
 
         def reject(proposal: Proposal, reason: str) -> None:
-            page["rejected_keys"][proposal_key(proposal.model_dump(), proposal.sentence_ids)] = (
-                reason
-            )
+            page["rejected_keys"][
+                proposal_key(
+                    proposal.model_dump(),
+                    proposal.sentence_ids
+                    or [i for pair in proposal.evidence if pair for i in (pair.item, pair.price)],
+                )
+            ] = reason
 
         try:
             result = await extract(source, self.client, section=section, on_rejection=reject)
@@ -128,6 +132,7 @@ class TimedCollection(Collection):
             accepted=result.accepted,
             normalized=len(result.facts),
             rejected=dict(result.rejected),
+            rejected_groups=dict(result.rejected_groups),
         )
         for key in ("proposed", "accepted", "normalized"):
             page[key] += row[key]

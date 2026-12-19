@@ -33,6 +33,7 @@ class Checkpoint(BaseModel):
     facts: list[Fact] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     missing: list[str] = Field(default_factory=list)
+    rejected_groups: Counter[str] = Field(default_factory=Counter)
     rejected: Counter[str] = Field(default_factory=Counter)
     stagnant: int = 0
     fallback: bool = False

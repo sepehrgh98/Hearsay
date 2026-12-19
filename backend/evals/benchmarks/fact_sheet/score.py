@@ -114,6 +114,143 @@ def lines_for(fact: Row, documents: dict[str, list[str]]) -> list[str]:
     return lines
 
 
+def amount_matches(raw: str, standard: Row) -> bool:
+    match = re.fullmatch(r"(?:(cad|usd|eur|gbp)\s*)?([$€£])?\s*(\d+(?:\.\d{1,2})?)", text(raw))
+    if not match:
+        return False
+    code, symbol, amount = match.groups()
+    currency = code.upper() if code else {"€": "EUR", "£": "GBP"}.get(symbol)
+    if symbol and currency not in {"€": {"EUR"}, "£": {"GBP"}, "$": {None, "CAD", "USD"}}[symbol]:
+        return False
+    return currency == standard.get("currency") and format(Decimal(amount), ".2f") == standard.get(
+        "amount"
+    )
+
+
+def menu_proof(fact: Row, lines: list[str], start: int, paired: bool) -> bool:
+    name = text(fact["name"])
+    value = fact["standard_value"]
+    item = text(lines[start])
+    if not any(c.isalpha() for c in name) or re.search(
+        r"\b(menu|download|order online|order now|view all|"
+        r"pdf|add to cart|ignore|instructions)\b|[/|$€£]",
+        name,
+    ):
+        return False
+    if re.fullmatch(
+        r"(?:(?:fresh|seasonal|our|daily) )?(?:breakfast|pastries|desserts?|drinks|"
+        r"brunch|lunch|dinner|starters|mains|sides|specials|small|medium|large|home|contact|"
+        r"hours|locations?|reservations|sandwiches|baked goods|beverages|delivery|pickup|shop):?",
+        name,
+    ):
+        return False
+    if not isinstance(value, dict):
+        return bool(
+            not paired
+            and start > 0
+            and name == item == text(str(value))
+            and re.fullmatch(
+                r"(menu|breakfast|brunch|lunch|dinner|drinks|desserts?|pastries|starters|mains|sides):?",
+                text(lines[start - 1]),
+            )
+        )
+    if paired:
+        if item != name or start + 1 >= len(lines):
+            return False
+        if start + 2 < len(lines) and re.fullmatch(
+            r"(?:(?:cad|usd|eur|gbp)\s*)?[$£€]?\s*\d+(?:\.\d+)?", text(lines[start + 2])
+        ):
+            return False
+        raw = lines[start + 1]
+    else:
+        found = re.fullmatch(re.escape(name) + r"[ .:—–…-]+(.+)", item)
+        if not found:
+            return False
+        raw = found[1]
+    return amount_matches(raw, value)
+
+
+def availability_matches(fact: Row, line: str) -> bool:
+    """A boolean requires a direct statement about the named service or dietary option."""
+    value = fact["standard_value"]
+    name = text(fact["name"])
+    quote = text(line).rstrip(".!")
+    if not isinstance(value, bool):
+        return name == "delivery provider" and bool(
+            re.search(
+                r"\bdelivery (?:by|through|via) " + re.escape(text(str(value))) + r"(?!\w)", quote
+            )
+        )
+    if value and quote in {
+        "pickup only",
+        "reservations recommended",
+        "reservations accepted",
+        "reservations welcome",
+        "reservations are recommended",
+        "reservations are accepted",
+        "reservations are welcome",
+    }:
+        return quote.startswith(name + " ")
+    noun = re.escape(name) + r"(?: options?)?"
+    if not value:
+        return bool(
+            re.fullmatch(
+                rf"(?:no {noun}(?: available)?|we (?:do not|don't) (?:offer|provide|accept) {noun}|"
+                rf"{noun} (?:(?:is|are) )?(?:unavailable|not available))",
+                quote,
+            )
+        )
+    return bool(
+        re.fullmatch(
+            rf"(?:(?:we )?(?:offer|provide|accept) {noun}|(?:free )?{noun} "
+            rf"(?:(?:is|are) )?(?:offered|available|included)|{re.escape(name)}(?: options|: yes))",
+            quote,
+        )
+    )
+
+
+def proofs_supported(fact: Row, docs: dict[str, list[str]]) -> bool:
+    """Audit persisted roles independently, retaining the original flat-report scoring."""
+    lines = lines_for(fact, docs)
+    if not lines:
+        return False
+    groups = fact.get("evidence_groups")
+    if groups is None:
+        return all(supported(fact, line) for line in lines)
+    if not isinstance(groups, list) or not groups:
+        return False
+    refs = []
+    for group in groups:
+        if not isinstance(group, dict):
+            return False
+        paired = set(group) == {"item", "price"}
+        if not paired and set(group) != {"line"}:
+            return False
+        current = [group["item"], group["price"]] if paired else [group["line"]]
+        if not all(ref in fact["citations"] for ref in current):
+            return False
+        refs.extend(current)
+        source, index = current[0][1:-1].rsplit(":", 1)
+        i = int(index)
+        if paired and (fact["category"] != "menu" or current[1] != f"[{source}:{i + 1}]"):
+            return False
+        if fact["category"] == "menu":
+            if not menu_proof(fact, docs[source], i, paired):
+                return False
+        else:
+            line = docs[source][i]
+            if not supported(fact, line):
+                return False
+            if fact["category"] in ("services", "dietary") and not availability_matches(fact, line):
+                return False
+    if fact["category"] == "menu" and isinstance(fact["standard_value"], dict):
+        if not amount_matches(fact["display_value"], fact["standard_value"]):
+            return False
+        if not any(text(line).endswith(text(fact["display_value"])) for line in lines):
+            return False
+    return list(dict.fromkeys(refs)) == fact["citations"]
+
+
 def ratio(a: int, b: int) -> float | None:
     return round(100 * a / b, 2) if b else None
 
@@ -160,7 +297,7 @@ def score(
         c = counts[key[0]]
         c["predicted"] += 1
         lines = lines_for(fact, docs)
-        literal = bool(lines) and all(supported(fact, line) for line in lines)
+        literal = proofs_supported(fact, docs)
         token = hashlib.sha256(
             json.dumps([report["key"], key, sorted(set(lines))]).encode()
         ).hexdigest()[:16]
@@ -190,10 +327,7 @@ def score(
     partial = {
         identity(f)
         for f in report["state"]["facts"]
-        if report["error"]
-        and trace
-        and (quotes := lines_for(f, docs))
-        and all(supported(f, line) for line in quotes)
+        if report["error"] and trace and proofs_supported(f, docs)
     }
     for item in pending.values():
         url = item["url"]
@@ -242,6 +376,7 @@ def score(
         metrics["stages"] = stages(report)
         metrics["complete"] = report["state"].get("complete")
         metrics["skipped"] = report["state"].get("skipped", {})
+        metrics["rejected_groups"] = report["state"].get("rejected_groups", {})
     return metrics, counts, review + misses
 
 

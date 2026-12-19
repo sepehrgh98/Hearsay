@@ -6,7 +6,7 @@ from uuid import UUID
 from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 
-from app.business.merge import DraftFact, conflicts, group, identity, merge
+from app.business.merge import DraftFact, conflicts, group, identity, merge, union_evidence
 from app.business.models import Fact, Source
 from app.security.audit import AuditAction, append_event
 
@@ -118,10 +118,11 @@ class Sheet:
         await self.conn.execute(
             """
             INSERT INTO business_facts AS old
-                (id,business_id,category,name,display_value,standard_value,citations,status,changed_by)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                (id,business_id,category,name,display_value,standard_value,citations,status,changed_by,evidence_groups)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
             ON CONFLICT(id) DO UPDATE SET category=excluded.category,name=excluded.name,
                 display_value=excluded.display_value,standard_value=excluded.standard_value,
+                evidence_groups=excluded.evidence_groups,
                 citations=excluded.citations,status=excluded.status,changed_by=excluded.changed_by,
                 changed_at=now() WHERE old.business_id=excluded.business_id
         """,
@@ -135,6 +136,7 @@ class Sheet:
                 f.citations,
                 f.origin,
                 f.changed_by,
+                Jsonb([g.model_dump() for g in f.evidence_groups]) if f.evidence_groups else None,
             ),
         )
         self.facts[f.id] = f
@@ -263,7 +265,7 @@ class Sheet:
             old = existing.get(identity(fact))
             if old:
                 if not self.latest:
-                    old.citations = list(dict.fromkeys(old.citations + fact.citations))
+                    union_evidence(old, fact)
                     await self.put(old)
                 continue
             if not self.latest:
