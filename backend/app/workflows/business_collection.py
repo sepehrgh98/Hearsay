@@ -21,6 +21,7 @@ from app.business.locations import bind
 from app.business.merge import conflicts
 from app.business.models import Source
 from app.business.reader import Reader, priority
+from app.business.rules import scan
 from app.business.sections import PagePlan, Section, input_bytes, plan_sections
 from app.llm.base import LLMError, LLMOutputError, LLMTransientError
 from app.llm.context import call_context
@@ -37,9 +38,14 @@ def safe_label(text: str) -> str:
 
 
 def location_link(url: str, label: str) -> bool:
+    hint = (url + " " + safe_label(label)).casefold()
+    return "find-us" in hint or "find us" in hint or branch_link(url, label)
+
+
+def branch_link(url: str, label: str) -> bool:
     return any(
         word in (url + " " + safe_label(label)).casefold()
-        for word in ("locations", "branches", "find-us", "our stores")
+        for word in ("locations", "branches", "our stores")
     )
 
 
@@ -197,9 +203,7 @@ class Collection:
             checkpoint.seen = list(map(str, self.reader.seen))
         if source:
             checkpoint.locations.discover(source)
-            if any(
-                location_link(u, checkpoint.labels.get(u, "")) for u in checkpoint.pending or []
-            ):
+            if any(branch_link(u, checkpoint.labels.get(u, "")) for u in checkpoint.pending or []):
                 checkpoint.locations.multiple = True
             checkpoint.facts = checkpoint.locations.eligible()
         job.pages_read += 1
@@ -209,9 +213,25 @@ class Collection:
     async def extract_section(self, source: Source, section: Section) -> Extraction:
         return await extract(source, self.client, section=section)
 
+    def record(self, source: Source, result: Extraction, origin: str) -> None:
+        checkpoint = self.job.state
+        checkpoint.rejected.update(result.rejected)
+        checkpoint.rejected_groups.update(result.rejected_groups)
+        for fact in result.facts:
+            bound = bind(source, fact)
+            if not bound:
+                checkpoint.rejected["unsupported_location"] += 1
+            for entry in bound:
+                if entry not in checkpoint.locations.provisional:
+                    checkpoint.locations.provisional.append(entry)
+        checkpoint.facts = checkpoint.locations.eligible()
+
     async def process_page(self, source: Source, plan: PagePlan) -> None:
         job = self.job
         checkpoint = job.state
+        if not plan.rules_done:
+            self.record(source, scan(source, plan), "rules")
+            plan.rules_done = True
         for section in plan.sections[len(plan.outcomes) :]:
             if job.model_calls >= MAX_CALLS:
                 remaining = len(plan.sections) - len(plan.outcomes)
@@ -237,14 +257,7 @@ class Collection:
                 if "ok" not in plan.outcomes:
                     checkpoint.readable += 1
                 checkpoint.sections_done += 1
-                checkpoint.rejected.update(result.rejected)
-                checkpoint.rejected_groups.update(result.rejected_groups)
-                for fact in result.facts:
-                    bound = bind(source, fact)
-                    if not bound:
-                        checkpoint.rejected["unsupported_location"] += 1
-                    checkpoint.locations.provisional.extend(bound)
-                checkpoint.facts = checkpoint.locations.eligible()
+                self.record(source, result, "model")
             if reason != "ok":
                 checkpoint.skipped[reason] += 1
             checkpoint.in_flight = None

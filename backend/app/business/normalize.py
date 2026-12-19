@@ -55,6 +55,12 @@ def clock(value: str) -> str:
 
 def hours(line: str) -> dict[str, list[dict[str, str]]]:
     line = re.sub(r"([ap])\.m\.?", r"\1m", line.lower().strip()).replace("–", "-").replace("—", "-")
+    if re.match(r"^dinner\s*-\s*nightly from ", line):
+        line = re.sub(r"(\d{1,2}(?::\d{2})?)\s*-\s*(\d{1,2}(?::\d{2})?pm)$", r"\1pm-\2", line)
+    line = re.sub(r"^(?:lunch|brunch|dinner)\s*-\s*", "", line)
+    line = re.sub(r"^nightly from ", "mon-sun ", line)
+    line = re.sub(r"^weekdays:\s*", "mon-fri ", line)
+    line = re.sub(r"^weekends:\s*", "sat-sun ", line)
     match = re.fullmatch(rf"({DAY})(?:\s*(-|to|and|&)\s*({DAY}))?\s*:?\s+(.+)", line.rstrip("."))
     if not match:
         raise ValueError

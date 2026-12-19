@@ -2,6 +2,7 @@
 
 import re
 from collections import Counter
+from urllib.parse import urlsplit
 
 from app.agents.fact_extractor import Proposal
 from app.business.catalog import DIETARY, SERVICES
@@ -29,7 +30,7 @@ def contains(line: str, value: str) -> bool:
 
 
 def phone(value: str) -> str:
-    if not PHONE.fullmatch(value):
+    if not PHONE.fullmatch(value.removeprefix("(")):
         raise ValueError
     digits = re.sub(r"\D", "", value)
     if not 7 <= len(digits) <= 15:
@@ -91,6 +92,13 @@ def availability(line: str, key: str) -> bool:
     raise ValueError("unsupported_scope")
 
 
+def title_name(source: Source) -> str:
+    if source.address and urlsplit(source.address).path.strip("/"):
+        return ""
+    first = re.split(r"\s+[|–—-]\s+", " ".join(source.title.split()), maxsplit=1)[0]
+    return re.sub(r"\s+\(\d{3}\)\s*\d{3}-\d{4}$", "", first)
+
+
 def normalize(p: Proposal, line: str) -> dict[str, StandardValue]:
     key = p.name.casefold()
     value = p.value
@@ -139,6 +147,15 @@ def normalize(p: Proposal, line: str) -> dict[str, StandardValue]:
         }
         if key not in patterns or not re.fullmatch(patterns[key], value, re.I):
             raise ValueError
+        if key == "name" and (
+            HEADING.fullmatch(value)
+            or re.fullmatch(
+                r"locations?|hours|home|menu|contact(?: us)?|about(?: us)?|find us",
+                value.strip(" .!:"),
+                re.I,
+            )
+        ):
+            raise ValueError("unsupported_scope")
         if key == "name" and not re.fullmatch(
             r"(?:welcome to |name: )?" + re.escape(value) + r"[.!]?", line, re.I
         ):
@@ -186,6 +203,8 @@ def split_price(
                 raise ValueError("invalid_schema")
             i, j = pair.item, pair.price
             check_ids(source, [i, j], blocked, allowed, fresh)
+            if source.title_index in (i, j):
+                raise ValueError("unsupported_scope")
             if j != i + 1:
                 raise ValueError("ambiguous_pair")
             item, amount = source.sentences[i], source.sentences[j]
@@ -214,6 +233,27 @@ def split_price(
     )
 
 
+def special_schedule(lines: list[str], index: int) -> bool:
+    """Don't promote exceptional hours or the first half of a split schedule."""
+    for line in reversed(lines[max(0, index - 8) : index]):
+        if re.fullmatch(r"(?:regular|business|opening|store) hours:?", line, re.I):
+            break
+        if re.search(
+            r"\b(?:holidays?|special hours|exceptions?|temporary hours|"
+            r"pickup hours|delivery hours|christmas|thanksgiving)\b",
+            line,
+            re.I,
+        ):
+            return True
+    return index + 1 < len(lines) and bool(
+        re.fullmatch(
+            r"\d{1,2}(?::\d{2})?\s*(?:[ap]m)?\s*[-–—]\s*\d{1,2}(?::\d{2})?\s*(?:[ap]m)?",
+            lines[index + 1],
+            re.I,
+        )
+    )
+
+
 def validate(
     source: Source,
     p: Proposal,
@@ -236,8 +276,25 @@ def validate(
         ]
     ids = list(dict.fromkeys(p.sentence_ids))
     check_ids(source, ids, blocked, allowed, fresh)
+    if p.category == "hours" and any(special_schedule(source.sentences, i) for i in ids):
+        raise ValueError("unsupported_scope")
+    if source.title_index in ids and (
+        p.category != "basics" or p.name != "name" or not contains(source.title, p.value)
+    ):
+        raise ValueError("unsupported_scope")
     try:
-        results = [normalize(p, source.sentences[i]) for i in ids]
+        results = []
+        for i in ids:
+            line = source.sentences[i]
+            if i == source.title_index:
+                line = title_name(source)
+                if re.fullmatch(
+                    r"home|menu|contact(?: us)?|about(?: us)?|locations?|shop|reservations",
+                    line,
+                    re.I,
+                ):
+                    raise ValueError("unsupported_scope")
+            results.append(normalize(p, line))
         if any(result != results[0] for result in results):
             raise ValueError
         if p.category == "menu" and p.name.casefold() == p.value.casefold():

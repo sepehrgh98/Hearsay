@@ -202,7 +202,9 @@ Use one-to-one matching. Micro precision divides correct published predictions b
 
 Prefer the simpler fixed strategy if both pass with comparable coverage. Recommend the planner only when measured gains justify its added calls and latency. No automatic default switch. If neither passes, publish the failure breakdown and propose the next smallest experiment. Do not weaken the gate.
 
-## 10. Six commits for approval
+## 10. Commit plan
+
+The approved correction between steps 5 and 6 keeps the historical automatic run and both five-site diagnostic runs separate. [ADR 0070](../decisions/0070-hybrid-business-extraction.md) records the change. After locking the implementation, use a new run directory for a full comparison. Keep historical strict scores and manually reviewed results distinct.
 
 Show the detailed design for each commit before coding. Wait for approval, run make check before committing, update the matching docs, MAP, relevant ADRs and this status table, then explain the changes by module and stop for “go”. ADR numbers below are proposed. Check availability at implementation time.
 
@@ -213,7 +215,25 @@ Show the detailed design for each commit before coding. Wait for approval, run m
 | 3 | Add bounded section planning, prompt limits and call accounting. ADR 0067. | Long HTML and PDF cases, overlap, blocked boundaries, malformed response, restart and budget exhaustion pass. | Complete |
 | 4 | Introduce typed evidence, menu and service rules, paired quote display and independent scoring. ADR 0068. | Correct pairs accepted, swapped prices, headings, negation and invented values rejected and counted. Legacy sheets still open. | Complete |
 | 5 | Add location selection, scope-aware coverage and publication, API and screen. ADR 0069. | Late branch discovery, shared footer, mismatched unit, stale choice, owner isolation and audit tests pass. | Complete |
-| 6 | Repeat frozen comparison, document reviewed results, unresolved gaps and strategy recommendation. ADR 0070. | Reconcile ledger, scores and all gates. Record pending human decisions explicitly. | Pending |
+| 5a | Correct directions links and title evidence. Combine bounded rules with contextual extraction, retry malformed output once and track the source of proposals. ADR 0070. | Five-site fixed replay, altered citations, duplicate evidence, timeout survival, branch selection and owner protection. | Complete. 36/44 draft matches and 38/38 citation checks. |
+| 6 | Repeat frozen comparison, document reviewed results, unresolved gaps and strategy recommendation. ADR 0071. | Reconcile ledger, scores and all gates. Record pending human decisions explicitly. | Pending. Draft reference review started. Full evaluation and owner review remain open. |
+
+### Five-site diagnostic · 18 December 2026
+
+One automatic fixed-priority run with local qwen3:8b. Both earlier runs recovered 10 of 44 draft labels, though on different sites. No labels or saved website pages changed. Counts below use strict matching. A citation check cannot settle the meaning of a business name.
+
+| Business | First matches | Prompt 3 matches | Hybrid matches | Draft facts | Hybrid suggestions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Richmond Station | 0 | 2 | 9 | 14 | 10 |
+| Edulis | 0 | 4 | 4 | 5 | 4 |
+| Antler | 8 | 0 | 10 | 10 | 10 |
+| Union | 2 | 3 | 12 | 14 | 13 |
+| Blackbird | 0 | 1 | 1 | 1 | 1 |
+| Total | 10 | 10 | 36 | 44 | 38 |
+
+Strict recall reached 81.8% and strict precision reached 94.7%, below the 95% precision gate. All 38 passed automated citation checks. Rules alone contributed 21 suggestions, both paths contributed 16 and the model alone added one alternative name. The model added no unique reference match in this run. The ledger recorded 55 local calls and no paid usage.
+
+The unmatched suggestions were a cited $53 lunch and “Union restaurant” alongside “Union”. Leave the name conflict for review. The missing draft labels were Richmond’s name, reservations, catering, vegan and vegetarian offerings, Edulis reservations and two Union menu items. Some pages exceeded section limits and one saved page was unreadable. These development sites do not test both targeted multi-branch businesses. Repeat both strategies on the full set and obtain human and owner review before closing the phase.
 
 ## 11. Rollout and rollback
 

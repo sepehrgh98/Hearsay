@@ -9,6 +9,14 @@ updated: 2026-12-18
 
 Use the project root, an active local Ollama server with `qwen3:8b`, and a test Postgres URL in `FACT_SHEET_DATABASE_URL`. The test role needs permission to create schemas. Each run drops only its own generated schema. An interrupted process can leave a temporary schema behind.
 
+## Corrective replay
+
+Keep the initial five automatic cases under `auto-1`. Use `correction-1` for the separate five-site diagnostic with prompt version 3. Verify original snapshot fingerprints before appending the title in memory. Reports with `numbered_titles` reconstruct those lines for citation checks. Older reports keep their original sentence lists. Never pool different prompts or revisions into one comparison. Once settings are locked, start a fresh full series. Draft labels and owner review remain separate.
+
+## Hybrid extraction
+
+Keep version 4 diagnostics in `hybrid-1`. Use automatic mode with no reference address. The rule pass covers only planned evidence. Each page records rule counts and hashes of category, name and citation mapped to rules, model or both. These identify contributions before publication. Count unique published facts separately. A successful format repair counts as two attempts within one ledger call. A rule match can survive a failed model request. Check every interval against the saved evidence and review any unmatched prediction manually.
+
 ## Capture and review
 
 1. Run `make eval-fact-sheet-snapshot`. The reader captures up to 25 pages per site using the Phase 8 pinned transport and robots rules. Existing files are kept. Preserve them before starting a new collection.

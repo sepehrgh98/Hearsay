@@ -11,6 +11,8 @@ from pathlib import Path
 from statistics import mean
 from typing import Any
 
+from app.business.models import Source
+
 from .diagnostics import page_miss, proposal_key, stages
 from .snapshot import DATA, SNAP
 
@@ -47,6 +49,13 @@ def identity(row: Row) -> tuple[str, str, str]:
 
 def schedule_matches(key: str, value: list[Row], quote: str) -> bool:
     """Interpret times independently of the production normalizer."""
+    if re.match(r"dinner\s*-\s*nightly from ", quote):
+        quote = re.sub(r"(\d{1,2}(?::\d\d)?)\s*-\s*(\d{1,2}(?::\d\d)?pm)$", r"\1pm-\2", quote)
+    quote = (
+        quote.replace("nightly from ", "mon-sun ")
+        .replace("weekdays:", "mon-fri ")
+        .replace("weekends:", "sat-sun ")
+    )
     weekdays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
     names = re.findall(r"\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b", quote)
     if not names or key[:3] not in weekdays:
@@ -299,6 +308,8 @@ def proofs_supported(fact: Row, docs: dict[str, list[str]]) -> bool:
     if not isinstance(groups, list) or not groups:
         return False
     refs = []
+    covered: dict[tuple[str, str | None], set[int]] = {}
+    slots = fact["standard_value"] if fact["category"] == "hours" else []
     for group in groups:
         if not isinstance(group, dict):
             return False
@@ -321,10 +332,25 @@ def proofs_supported(fact: Row, docs: dict[str, list[str]]) -> bool:
                 return False
         else:
             line = docs[source][i]
-            if not supported(fact, line):
+            if isinstance(slots, list) and len(slots) > 1:
+                hits = covered.setdefault((source, group.get("location")), set())
+                if supported(fact, line):
+                    hits.update(range(len(slots)))
+                else:
+                    found = [
+                        n
+                        for n, slot in enumerate(slots)
+                        if schedule_matches(fact["name"], [slot], text(line))
+                    ]
+                    if len(found) != 1:
+                        return False
+                    hits.update(found)
+            elif not supported(fact, line):
                 return False
             if fact["category"] in ("services", "dietary") and not availability_matches(fact, line):
                 return False
+    if any(len(indices) != len(slots) for indices in covered.values()):
+        return False
     if fact["category"] == "menu" and isinstance(fact["standard_value"], dict):
         if not amount_matches(fact["display_value"], fact["standard_value"]):
             return False
@@ -360,11 +386,19 @@ def measures(c: Counter[str]) -> Row:
 def score(
     report: Row, pages: Row, gold: list[Row], reviews: Row, target: str = ""
 ) -> tuple[Row, dict[str, Counter[str]], list[Row]]:
-    docs = {
-        page["source"]["doc_id"]: page["source"]["sentences"]
-        for url, page in pages.items()
-        if url in report["read"]
-    }
+    docs = {}
+    titles = {}
+    for url in report["read"]:
+        row = pages[url]["source"]
+        docs[row["doc_id"]] = row["sentences"]
+        if report.get("numbered_titles"):
+            source = Source.model_validate(row)
+            source.number_title()
+            docs[source.doc_id] = source.sentences
+            if source.title_index is not None:
+                titles[url] = source.title_index
+            elif source.title in source.sentences:
+                titles[url] = source.sentences.index(source.title)
     pending = {identity(item): item for item in gold}
     if len(pending) != len(gold):
         raise ValueError("Duplicate gold fact")
@@ -416,6 +450,8 @@ def score(
     }
     for item in pending.values():
         url = item["url"]
+        if item["sentences"] == ["title"] and url in titles:
+            item = dict(item, sentences=[titles[url]])
         if identity(item) in partial:
             reason = "publication_lost"
         elif report["error"] and "trace" not in report:

@@ -96,10 +96,10 @@ class OllamaClient(LLMClient):
             total_latency_ms += latency_ms
             try:
                 content = schema.model_validate_json(response.message.content or "")
-            except ValidationError as exc:
-                logger.warning(
-                    "answer does not match %s (attempt %d): %s", schema.__name__, attempt, exc
-                )
+            except ValidationError:
+                logger.warning("Invalid %s output on attempt %d", schema.__name__, attempt)
+                if attempt == 1 and (hint := getattr(schema, "repair_hint", None)):
+                    prompt += "\n" + hint
                 continue
             usage = _usage(model, responses, total_latency_ms)
             log_usage(logger, usage)

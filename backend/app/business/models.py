@@ -14,6 +14,30 @@ class Source(Document):
     warnings: list[str] = Field(default_factory=list)
     read_status: Literal["ok", "failed", "empty"] = "ok"
 
+    def number_title(self) -> None:
+        """Append once so existing body citations survive frozen snapshot replay."""
+        title = " ".join(self.title.split())
+        if (
+            self.kind == "html"
+            and self.read_status == "ok"
+            and title
+            and title != self.address
+            and len(title) <= 200
+            and title not in self.sentences
+            and self.title_index is None
+        ):
+            self.sentences.append("Page title: " + title)
+
+    @property
+    def title_index(self) -> int | None:
+        if (
+            self.kind == "html"
+            and self.sentences
+            and self.sentences[-1] == "Page title: " + " ".join(self.title.split())
+        ):
+            return len(self.sentences) - 1
+        return None
+
     @property
     def fingerprint(self) -> str:
         return sha256("\n".join(self.sentences).encode()).hexdigest()

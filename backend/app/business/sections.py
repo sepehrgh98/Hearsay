@@ -50,6 +50,7 @@ class PagePlan(BaseModel):
     oversized: int = 0
     omitted: int = 0
     before: int = 0
+    rules_done: bool = False
     outcomes: list[str] = Field(default_factory=list, max_length=PAGE_CALLS)
 
 
@@ -63,6 +64,8 @@ def input_bytes(client: ObservedClient) -> int:
         client.context_window
         - OUTPUT_TOKENS
         - TEMPLATE_ALLOWANCE
+        - len(agent.output_schema.repair_hint.encode())
+        - 1
         - len((system + prompt + schema).encode())
     )
 

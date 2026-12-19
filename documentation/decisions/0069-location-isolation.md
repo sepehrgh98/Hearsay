@@ -21,6 +21,10 @@ Keep provisional evidence separate until filtering. Reconsider earlier proofs wh
 
 Add location metadata to the business. Version 4 job checkpoints pin the location revision and preserve provisional evidence across restarts. Drain older workers before deployment. Started pre-location jobs require a fresh read. Under the owner-scoped business lock, verify the expected revision, candidate ID and original line before recording the selection and audit event. Keep the address out of audit metadata. A changed business or location revision prevents stale publication. Retire previous pending suggestions and reader-created unconfirmed rows on selection or first discovery of multiple branches. Preserve owner entries, edits, source history and confirmed versions. The owner must read again after choosing. A confirmed business with a known branch cannot switch to a different branch.
 
+### Discovery links
+
+Prioritize a “Find Us” link for reading. A single shop can use this label for directions, so it cannot establish multiple branches by itself. Keep stronger directory signals such as “Our locations” and distinct addresses. Ignore appended page titles when discovering address candidates. Reconsider provisional facts if a later page reveals multiple branches.
+
 ## Consequences
 
 Conservative matching can withhold legitimate details on pages with no address, unusual postal formats or long gaps. The text heuristics cannot recover missing visual structure. Location selection is separate from confirmation. Evaluate automatic discovery and simulated owner selection independently on the same graphs, and review ambiguous cases before release.

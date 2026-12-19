@@ -7,7 +7,7 @@ from uuid import uuid4
 from pydantic import BaseModel, Field
 
 from app.business.evidence import suspicious
-from app.business.merge import merge
+from app.business.merge import merge, union_evidence
 from app.business.models import Fact, LineProof, Source
 
 ALIASES = {
@@ -89,6 +89,63 @@ class ScopedFact(BaseModel):
     fact: Fact
     anchor: Address | None = None
     shared: bool = False
+    meal: str = ""
+    block: int = -1
+
+
+def meal_at(lines: list[str], i: int) -> tuple[str, int]:
+    """Recognize only continuous meal headings or consecutive prefixed schedules."""
+    inline = re.compile(r"^(lunch|brunch|dinner)\s*-\s*", re.I)
+    if match := inline.match(lines[i]):
+        start = i
+        while start > 0 and i - start < 2 and inline.match(lines[start - 1]):
+            start -= 1
+        return match[1].lower(), start
+    if i and lines[i - 1].lower() in {"lunch", "brunch", "dinner"}:
+        start = i - 1
+        if start >= 2 and lines[start - 2].lower() in {"lunch", "brunch", "dinner"}:
+            start -= 2
+        return lines[i - 1].lower(), start
+    return "", -1
+
+
+def schedules(selected: list[ScopedFact]) -> list[Fact]:
+    """Only combine complementary, non-overlapping services after branch selection."""
+    result: list[Fact] = []
+    blocks: dict[tuple[str, int, str, str | None], list[ScopedFact]] = {}
+    for entry in selected:
+        fact = entry.fact
+        proof = (fact.evidence_groups or [None])[0]
+        if not entry.meal or not isinstance(proof, LineProof):
+            result.append(fact)
+            continue
+        key = (proof.line.rsplit(":", 1)[0], entry.block, fact.name, proof.location)
+        blocks.setdefault(key, []).append(entry)
+    for entries in blocks.values():
+        facts = merge(e.fact for e in entries)
+        meals = {e.meal for e in entries}
+        if len(facts) != 2 or meals not in ({"lunch", "dinner"}, {"brunch", "dinner"}):
+            result.extend(facts)
+            continue
+        first = next(e.fact.model_copy(deep=True) for e in entries if e.meal != "dinner")
+        second = next(e.fact for e in entries if e.meal == "dinner")
+        if len({(e.meal, tuple(e.fact.citations)) for e in entries}) != 2:
+            result.extend(facts)
+            continue
+        a, b = first.standard_value, second.standard_value
+        if (
+            isinstance(a, list)
+            and isinstance(b, list)
+            and len(a) == len(b) == 1
+            and a[0]["open"] < a[0]["close"] <= b[0]["open"] < b[0]["close"]
+        ):
+            first.standard_value = a + b
+            first.display_value += " / " + second.display_value
+            union_evidence(first, second)
+            result.append(first)
+        else:
+            result.extend(facts)
+    return merge(result)
 
 
 class Locations(BaseModel):
@@ -103,7 +160,7 @@ class Locations(BaseModel):
         if source.read_status != "ok":
             return
         for i, line in enumerate(source.sentences):
-            if len(line) > 500 or suspicious(line):
+            if i == source.title_index or len(line) > 500 or suspicious(line):
                 continue
             if MULTIPLE.search(line):
                 self.multiple = True
@@ -161,10 +218,10 @@ class Locations(BaseModel):
                 result = "single"
             counts[result] += 1
             if result not in {"uncertain", "other"}:
-                selected.append(entry.fact)
+                selected.append(entry)
         if not planning:
             self.counts = counts
-        return merge(selected)
+        return schedules(selected)
 
 
 def anchor_for(lines: list[str], index: int) -> tuple[int, Address] | None:
@@ -208,8 +265,11 @@ def bind(source: Source, fact: Fact) -> list[ScopedFact]:
             ref = f"[{source.doc_id}:{anchor[0]}]"
             proof = proof.model_copy(update={"location": ref})
             refs = list(dict.fromkeys([ref, *refs]))
+        meal, block = meal_at(source.sentences, i) if fact.category == "hours" else ("", -1)
         result.append(
             ScopedFact(
+                meal=meal,
+                block=block,
                 fact=fact.model_copy(update={"citations": refs, "evidence_groups": [proof]}),
                 anchor=anchor[1] if anchor else None,
                 shared=shared,

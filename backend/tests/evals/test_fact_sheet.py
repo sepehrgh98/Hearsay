@@ -129,3 +129,31 @@ def test_bakery_guardrails():
             )
         )
     assert sorted(len(group) for group in conflicts(rows).values()) == [2, 2]
+
+
+async def test_replay_title_is_citable_only_for_new_reports():
+    from app.business.models import Source
+
+    original = Source(kind="html", title="Rosa Bakery | Toronto", sentences=["Visit us"])
+    row = dict(source=original.model_dump(), fingerprint=original.fingerprint, links={})
+    pages = {ROOT: row}
+    async with Replay(ROOT, pages) as reader:
+        page = await reader.read_page(httpx.URL(ROOT))
+    assert page.sentences == ["Visit us", "Page title: Rosa Bakery | Toronto"]
+    assert row["source"] == original.model_dump()
+    proposal = Proposal(category="basics", name="name", value="Rosa Bakery", sentence_ids=[1])
+    fact = validate(page, proposal, set())[0].model_dump()
+    report = dict(
+        key="test",
+        state=dict(facts=[fact], stop="complete", fallback=False, rejected={}),
+        first=1,
+        read=[ROOT],
+        discovered=[ROOT],
+        calls=[],
+        error=None,
+        seconds=2,
+        censored=0,
+    )
+    gold = [dict(fact, url=ROOT, sentences=["title"])]
+    assert score(dict(report, numbered_titles=True), pages, gold, {})[0]["matched"] == 1
+    assert score(report, pages, gold, {})[0]["matched"] == 0

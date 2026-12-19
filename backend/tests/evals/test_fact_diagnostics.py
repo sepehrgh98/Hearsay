@@ -41,6 +41,7 @@ def replay(monkeypatch: pytest.MonkeyPatch, responses: list):
     job.state = Checkpoint()
     job.model_calls = 0
     graph = TimedCollection(Mock(), job, ObservedClient(model, Mock(spec=Ledger), config), Mock())
+    graph.started = 0
     graph.pages = []
     graph.measurements = model
     return graph
@@ -86,6 +87,7 @@ async def test_retry_and_stage_counts(monkeypatch):
     trace = dict(pages=graph.pages, calls=graph.measurements.trace)
     assert trace["calls"][0]["retries"] == 1
     assert "Loaf" not in json.dumps(trace)
+    assert ["rules", "model"] in graph.pages[0]["origins"].values()
     assert list(graph.pages[0]["rejected_keys"].values()) == ["unsupported_value"]
     report = dict(
         trace=trace,
@@ -100,11 +102,11 @@ async def test_retry_and_stage_counts(monkeypatch):
         readable=1,
         blocked=1,
         submitted=len(source.sentences) - 1,
-        proposed=3,
-        accepted=2,
-        normalized=2,
-        duplicates=1,
-        published=1,
+        proposed=7,
+        accepted=6,
+        normalized=6,
+        duplicates=3,
+        published=3,
         attempts=3,
     )
     assert stages(dict(report, error="timeout"))["published"] == 0
@@ -166,9 +168,29 @@ async def test_section_limits_and_coverage(monkeypatch, used):
     await graph.evaluate({"phase": "extract"})
     state = graph.job.state
     assert graph.job.model_calls == min(50, used + 4)
-    assert state.stagnant == state.readable == 1
+    assert state.stagnant == 0 and state.readable == 1
+    assert len(state.facts) == 1 and state.facts[0].name == "Loaf"
     assert state.omitted_lines == 10 and state.skipped["section_limit"] == 1
     assert state.skipped["call_limit"] == (3 if used else 0)
     assert not outcome(graph.job) and state.complete is False
     assert page_miss(graph.pages[0], [98]) == "outside_processed_sections"
     assert page_miss(graph.pages[0], [0]) == "no_proposals"
+
+
+@pytest.mark.parametrize("failure", ["timeout", "malformed"])
+async def test_verified_rules_survive_failure(monkeypatch, failure):
+    bad = response('{"facts":[{"bad":true}]}')
+    graph = replay(
+        monkeypatch, [httpx.ReadTimeout("timeout")] if failure == "timeout" else [bad, bad]
+    )
+    source = paste("416-555-0123")
+    plan = plan_sections(source, 9000)
+    monkeypatch.setattr("app.workflows.business_collection.save", AsyncMock())
+    await graph.process_page(source, plan)
+    assert graph.job.state.facts[0].standard_value == "4165550123"
+    assert graph.job.model_calls == 1
+    assert graph.measurements.trace[0]["attempts"] == (1 if failure == "timeout" else 2)
+    assert plan.outcomes == ["timeout" if failure == "timeout" else "invalid_response"]
+    assert not outcome(graph.job) and not graph.job.state.complete
+    await graph.process_page(source, plan)
+    assert len(graph.job.state.locations.provisional) == 1

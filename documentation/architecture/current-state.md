@@ -58,6 +58,14 @@ In `backend/app/business/`, open `Reader(start)` as an async context manager. It
 
 Tests in `tests/business/test_collection.py` and `tests/integration/test_business_collection.py` cover limits, planner choices, interrupted reads, ownership, conflicting options, rereads, stale revisions and immutable versions.
 
+### Website titles and contact details
+
+The HTML reader appends a short page title as a numbered line when the body does not already contain it. Existing body indices stay fixed. The same instruction filter and section limits apply. An appended title can support only a business name matching the complete first segment before a spaced separator. The title must belong to a homepage to supply a name.
+
+### Hybrid extraction
+
+[ADR 0070](../decisions/0070-hybrid-business-extraction.md) describes the rule pass in `business/rules.py`. It runs over planned sections before the first model request. The worker records the rule results with the reservation, deduplicates identical proofs, then checks model proposals through the same evidence and branch filters. Version 4 of the extractor prompt emphasizes contextual facts. If all entries are malformed, Ollama gets one format repair attempt. A partial read retains verified facts. Eligible complementary meal intervals keep their individual citations.
+
 ### Location isolation
 
 [ADR 0069](../decisions/0069-location-isolation.md) describes `business/locations.py`. The worker keeps evidence by source and address before merging. Version 4 checkpoints retain candidates, the chosen target, its revision and provisional groups. On a multi-location site the planner and publisher exclude uncertain and other-branch evidence. Location-aware groups include a `location` citation. The read endpoints expose proof counts by classification.

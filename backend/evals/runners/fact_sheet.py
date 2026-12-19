@@ -58,6 +58,7 @@ class Replay(Reader):
         source = Source.model_validate(row["source"])
         if source.fingerprint != row["fingerprint"]:
             raise ValueError("Snapshot fingerprint mismatch")
+        source.number_title()
         self.seen.add(url)
         if source.address:
             target = httpx.URL(source.address)
@@ -78,6 +79,29 @@ class Replay(Reader):
 class TimedCollection(Collection):
     pages: list[Row]
     measurements: MeasuredOllama
+
+    def record(self, source: Source, result: Extraction, origin: str) -> None:
+        super().record(source, result, origin)
+        page = self.pages[-1]
+        if origin == "rules":
+            page["rules"] = dict(
+                proposed=result.proposed,
+                accepted=result.accepted,
+                normalized=len(result.facts),
+                rejected=dict(result.rejected),
+            )
+            for key in ("proposed", "accepted", "normalized"):
+                page[key] += page["rules"][key]
+        if self.first is None and result.facts:
+            self.first = perf_counter() - self.started
+        for fact in result.facts:
+            for ref in fact.citations:
+                key = hashlib.sha256(
+                    json.dumps([fact.category, fact.name, ref]).encode()
+                ).hexdigest()
+                origins = page.setdefault("origins", {}).setdefault(key, [])
+                if origin not in origins:
+                    origins.append(origin)
 
     async def process_page(self, source: Source, plan: PagePlan) -> None:
         blocked = [i for i, s in enumerate(source.sentences) if suspicious(s)]
@@ -232,6 +256,7 @@ async def run_case(key: str, mode: str, url: str, run: str, assisted: bool = Fal
             raise RuntimeError("Incomplete call ledger")
         report = dict(
             key=key,
+            numbered_titles=True,
             scenario=scenario,
             mode=mode,
             digest=digest,

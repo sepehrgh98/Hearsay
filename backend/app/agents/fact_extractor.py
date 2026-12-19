@@ -1,4 +1,4 @@
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import (
     BaseModel,
@@ -7,6 +7,7 @@ from pydantic import (
     ValidationError,
     ValidatorFunctionWrapHandler,
     WrapValidator,
+    field_validator,
 )
 from pydantic.json_schema import SkipJsonSchema
 
@@ -46,11 +47,23 @@ def parse_item(value: object, handler: ValidatorFunctionWrapHandler) -> Proposal
 
 
 class Proposals(BaseModel):
+    repair_hint: ClassVar[str] = (
+        "The previous response had invalid structure. Return a facts array. "
+        "Each entry needs category, name and value as strings and sentence_ids "
+        "as an array of integers or evidence as item/price index pairs."
+    )
     facts: list[Annotated[Proposal | SkipJsonSchema[None], WrapValidator(parse_item)]]
+
+    @field_validator("facts")
+    @classmethod
+    def require_valid_item(cls, facts: list[Proposal | None]) -> list[Proposal | None]:
+        if facts and not any(facts):
+            raise ValueError("All entries malformed")
+        return facts
 
 
 class FactExtractor(BaseAgent[Proposals]):
     name = "fact_extractor"
     slots = ("page",)
     output_schema = Proposals
-    prompt_version = "2"
+    prompt_version = "4"

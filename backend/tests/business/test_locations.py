@@ -112,3 +112,18 @@ def test_duplicate_address_variants_and_instructions():
     p = Proposal(category="hours", name="hours", value=page.sentences[3], sentence_ids=[3])
     scope.provisional.extend(bind(page, validate(page, p, set())[0]))
     assert not scope.eligible()
+
+
+def test_find_us_prioritizes_reading_without_declaring_branches():
+    from app.workflows.business_collection import branch_link, location_link
+
+    for path, label in [("/find-us/", ""), ("/contact", "Find Us")]:
+        assert location_link(path, label)
+        assert not branch_link(path, label)
+    assert branch_link("/find-us/", "Our locations")
+    assert branch_link("/branches", "")
+    scope = Locations()
+    scope.discover(paste("123 Sample Street"))
+    assert not scope.multiple
+    scope.discover(paste("456 Other Road"))
+    assert scope.multiple
