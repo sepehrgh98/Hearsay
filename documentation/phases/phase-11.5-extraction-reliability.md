@@ -212,7 +212,7 @@ Show the detailed design for each commit before coding. Wait for approval, run m
 | 2 | Add worker recovery, additive job summary, partial publication and screen warnings. ADR 0066. | Timeout after success, all failed, crash at each save boundary, duplicate finish, concurrent owner edits and stale revision pass. | Complete |
 | 3 | Add bounded section planning, prompt limits and call accounting. ADR 0067. | Long HTML and PDF cases, overlap, blocked boundaries, malformed response, restart and budget exhaustion pass. | Complete |
 | 4 | Introduce typed evidence, menu and service rules, paired quote display and independent scoring. ADR 0068. | Correct pairs accepted, swapped prices, headings, negation and invented values rejected and counted. Legacy sheets still open. | Complete |
-| 5 | Add location selection, scope-aware coverage and publication, API and screen. ADR 0069. | Late branch discovery, shared footer, mismatched unit, stale choice, owner isolation and audit tests pass. | Pending |
+| 5 | Add location selection, scope-aware coverage and publication, API and screen. ADR 0069. | Late branch discovery, shared footer, mismatched unit, stale choice, owner isolation and audit tests pass. | Complete |
 | 6 | Repeat frozen comparison, document reviewed results, unresolved gaps and strategy recommendation. ADR 0070. | Reconcile ledger, scores and all gates. Record pending human decisions explicitly. | Pending |
 
 ## 11. Rollout and rollback
@@ -244,3 +244,9 @@ Synthetic menus of 12, 50 and 90 short lines took one, three and four planned re
 [ADR 0068](../decisions/0068-grouped-evidence.md) records the evidence roles, nullable storage and compatibility rules. The bakery tests accepted an adjacent item and price, rejected swapped prices and preserved a valid sibling proof. The evidence viewer shows paired lines together. The tests also covered negative services, dietary scope, confirmation history and owner edits. All 15 business database integration tests passed.
 
 Rescoring temporary copies of the 20 Phase 11 reports reproduced their original scores. This checks backward compatibility only. The new prompt has not been measured on the frozen sites. Ambiguous variants and prices separated by descriptions remain unsupported. Location isolation follows in Commit 5.
+
+### Commit 5 — Location isolation
+
+[ADR 0069](../decisions/0069-location-isolation.md) records address matching, branch selection and late discovery. A worker restart between an hours page and a directory preserved the earlier evidence and withheld it when the directory revealed two branches. The owner-scoped tests also verified stale job protection, candidate ownership, confirmation protection and the audit event. All 17 business database tests passed.
+
+Scanning the complete private snapshots without inference found three Rooster addresses and six Dineen addresses, including both intended branches. This does not measure which pages the agent will reach or how many correct facts it will return. The automatic and owner-assisted benchmark runs remain pending.

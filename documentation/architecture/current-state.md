@@ -2,7 +2,7 @@
 title: Current state
 summary: What the code does today, file by file, and its known weaknesses. Update after every phase.
 status: current
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Current state
@@ -58,9 +58,15 @@ In `backend/app/business/`, open `Reader(start)` as an async context manager. It
 
 Tests in `tests/business/test_collection.py` and `tests/integration/test_business_collection.py` cover limits, planner choices, interrupted reads, ownership, conflicting options, rereads, stale revisions and immutable versions.
 
+### Location isolation
+
+[ADR 0069](../decisions/0069-location-isolation.md) describes `business/locations.py`. The worker keeps evidence by source and address before merging. Version 4 checkpoints retain candidates, the chosen target, its revision and provisional groups. On a multi-location site the planner and publisher exclude uncertain and other-branch evidence. Location-aware groups include a `location` citation. The read endpoints expose proof counts by classification.
+
+The owner-scoped facts endpoint includes `location_choices`, `selected_location`, `multiple_locations`, `confirmed_address` and `location_revision`. Send a candidate ID in `{"candidate_id":"…"}` to `PUT /businesses/{bid}/location?revision=…` using the current draft revision. The transaction verifies the original source, invalidates old reader suggestions, records `business.location_selected` and increments the revisions. A stale edit returns 409. Unknown or inaccessible candidates return 404. A fresh read uses the new scope.
+
 ## Business screen
 
-`frontend/src/app/(app)/business/page.tsx` lists the owner's businesses and starts a read after creation. It restores the selected ID from session storage, checks the latest job and polls every two seconds while active. The browser uses the existing credentialed API helper through `frontend/src/lib/businesses-api.ts`. The screen offers a new read and a link to sources when pages were skipped. It distinguishes an empty result from failure or a concurrent edit. The API provides draft revision, changed flag, confirmation time and lightweight source summaries. The display name comes from the current editor session or local settings.
+`frontend/src/app/(app)/business/page.tsx` lists the owner's businesses and starts a read after creation. It restores the selected ID from session storage, checks the latest job and polls every two seconds while active. The browser uses the existing credentialed API helper through `frontend/src/lib/businesses-api.ts`. The location picker links each choice to its exact source line. The evidence panel highlights location, item and price together. The screen offers a new read and a link to sources when pages were skipped. It distinguishes an empty result from failure or a concurrent edit. The API provides draft revision, changed flag, confirmation time and lightweight source summaries. The display name comes from the current editor session or local settings.
 
 In `frontend/src/components/business/`, `forms.tsx` handles onboarding, category-specific inputs, confirmation and pastes. `sheet.tsx` shows missing fields, disagreements and suggestions above or alongside grouped facts. A custom resolution replaces the competing rows and records the owner choice atomically. `sources.tsx` shows page activity, warnings and numbered snapshots with cited lines highlighted. History reuses the grouped rows without edit actions. The shared sidebar becomes a navigation drawer below the desktop breakpoint.
 

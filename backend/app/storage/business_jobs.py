@@ -9,13 +9,15 @@ from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from app.business.locations import Locations
 from app.business.models import Fact, Source
 from app.business.sections import PagePlan
 from app.storage.business_facts import Missing, Sheet, rows, source_row
 
 
 class Checkpoint(BaseModel):
-    schema_version: Literal[1, 2, 3] = 1
+    schema_version: Literal[1, 2, 3, 4] = 1
+    locations: Locations = Field(default_factory=Locations)
     page_plan: PagePlan | None = None
     section_results: dict[str, list[str]] = Field(default_factory=dict)
     sections_done: int = 0
@@ -72,7 +74,7 @@ async def claim(conn: AsyncConnection) -> Job | None:
             """
             UPDATE business_read_jobs j SET status='running',started_at=coalesce(started_at,now()),
                 state=CASE WHEN j.status='queued' AND NOT (j.state ? 'start_revision')
-                    THEN j.state||jsonb_build_object('start_revision',b.revision,'schema_version',3)
+                    THEN j.state||jsonb_build_object('start_revision',b.revision,'schema_version',4)
                     ELSE j.state END
             FROM businesses b WHERE j.id=%s AND j.business_id=b.id
                 AND j.status IN ('queued','running')
@@ -166,10 +168,25 @@ async def finish(conn: AsyncConnection, job: Job, error: str | None = None) -> s
         )
         if current["status"] != "running":
             return current["stop_reason"] if current["status"] == "failed" else None
-        if not error and sheet.revision != job.state.start_revision:
+        scope = job.state.locations
+        if not error and (
+            sheet.revision != job.state.start_revision
+            or scope.revision != sheet.business["location_revision"]
+        ):
             error = "business_changed"
+        if job.state.schema_version < 4 and job.state.facts:
+            error = "business_changed"
+        if scope.provisional:
+            job.state.facts = scope.eligible()
+        if scope.multiple and (
+            not scope.target
+            or scope.counts["uncertain"]
+            or not any(scope.target.matches(c.key) for c in scope.choices)
+        ):
+            job.state.skipped["location_unresolved"] += 1
         error = outcome(job, error)
         if not error:
+            await sheet.record_locations(scope, not job.state.complete or bool(job.state.paste_id))
             job.state.missing = await sheet.publish(
                 job.id, job.state.facts, bool(job.state.paste_id), partial=not job.state.complete
             )

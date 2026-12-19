@@ -555,3 +555,100 @@ async def test_grouped_evidence_lifecycle(database_url: str):
             assert (await client.get(base + "/versions/1")).json() == original
     finally:
         workspace_scope.reset(token)
+
+
+async def test_location_selection(database_url: str):
+    owner, other = await editors(database_url)
+    token = workspace_scope.set(WorkspaceScope(editor_id=owner))
+    ledger = Ledger(database_url)
+    text = "479 Broadview Ave\nFriday 7am-9pm\n343 King St East\nFriday 8am-9pm"
+    answer = {
+        "facts": schedule("Friday 7am-9pm", 1)["facts"] + schedule("Friday 8am-9pm", 3)["facts"]
+    }
+    model = ObservedClient(FakeLLM([answer] * 3), ledger, Settings.model_construct())
+    try:
+        async with api(database_url) as client, ledger.run():
+            base = "/businesses/" + (await client.post("/businesses", json=BUSINESS)).json()["id"]
+
+            async def read():
+                assert (await client.post(base + "/sources", json={"text": text})).is_success
+
+            async def draft():
+                return (await client.get(base + "/facts")).json()
+
+            await read()
+            assert await run_next(database_url, model)
+            sheet = await draft()
+            assert sheet["multiple_locations"] and not sheet["facts"]
+            choices = sheet["location_choices"]
+            assert len(choices) == 2
+            body = {"candidate_id": choices[0]["id"]}
+            path = base + "/location?revision=1"
+            workspace_scope.set(WorkspaceScope(editor_id=other))
+            assert (await client.put(path, json=body)).status_code == 404
+            workspace_scope.set(WorkspaceScope(editor_id=owner))
+            assert (await client.put(path, json={"candidate_id": str(uuid4())})).status_code == 404
+            assert (await client.put(path, json={**body, "label": "fake"})).status_code == 422
+            await read()
+            assert (await client.put(path, json=body)).is_success
+            assert (await client.put(path, json=body)).status_code == 409
+            assert await run_next(database_url, model)
+            assert (await client.get(base + "/reads")).json()["stop_reason"] == "business_changed"
+            assert not (await draft())["facts"]
+            await read()
+            assert await run_next(database_url, model)
+            sheet = await draft()
+            assert not sheet["disagreements"] and len(sheet["facts"]) == 1
+            fact = sheet["facts"][0]
+            assert fact["display_value"] == "Friday 7am-9pm"
+            assert fact["evidence_groups"][0]["location"].endswith(":0]")
+            assert fact["evidence_groups"][0]["line"].endswith(":1]")
+            assert (await client.post(base + "/confirm?revision=3")).is_success
+            wrong = {"candidate_id": sheet["location_choices"][1]["id"]}
+            assert (await client.put(base + "/location?revision=4", json=wrong)).status_code == 409
+            assert (await draft())["selected_location"]["label"] == "479 Broadview Ave"
+        async with await AsyncConnection.connect(database_url) as conn:
+            cur = await conn.execute(
+                "SELECT count(*) FROM audit_events WHERE action='business.location_selected'"
+            )
+            assert await cur.fetchone() == (1,)
+    finally:
+        workspace_scope.reset(token)
+
+
+async def test_late_branch_after_restart(database_url: str, monkeypatch: pytest.MonkeyPatch):
+    owner, _ = await editors(database_url)
+    token = workspace_scope.set(WorkspaceScope(editor_id=owner))
+    ledger = Ledger(database_url)
+    model = ObservedClient(
+        FakeLLM([schedule("Friday 7am-9pm", 0), {"facts": []}]), ledger, Settings.model_construct()
+    )
+
+    async def request(self: DemoConnectorTransport, req: httpx.Request):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        body = (
+            '<p>Friday 7am-9pm</p><a href="/about">About</a>'
+            if req.url.path == "/"
+            else ("<p>479 Broadview Avenue</p><p>343 King Street East</p>")
+        )
+        return httpx.Response(200, headers={"content-type": "text/html"}, text=body)
+
+    monkeypatch.setattr(DemoConnectorTransport, "handle_async_request", request)
+    try:
+        async with api(database_url) as client, ledger.run():
+            base = "/businesses/" + (await client.post("/businesses", json=BUSINESS)).json()["id"]
+            await client.post(base + "/reads", json={"mode": "deterministic"})
+            async with await AsyncConnection.connect(database_url, autocommit=True) as conn:
+                job = await claim(conn)
+                assert job
+                async with Reader(job.website) as reader:
+                    graph = Collection(conn, job, model, reader)
+                    await graph.evaluate(await graph.read(await graph.route({"phase": "route"})))
+                    assert len(job.state.locations.provisional) == 1
+            assert await run_next(database_url, model)
+            sheet = (await client.get(base + "/facts")).json()
+            assert not sheet["facts"] and len(sheet["location_choices"]) == 2
+            assert (await client.get(base + "/reads")).json()["location_counts"] == {"uncertain": 1}
+    finally:
+        workspace_scope.reset(token)

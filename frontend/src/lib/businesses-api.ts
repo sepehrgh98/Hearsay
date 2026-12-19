@@ -19,6 +19,7 @@ export type Job = {
   pasted: boolean;
   stop_reason: string | null;
   complete: boolean | null;
+  location_counts: Record<string, number> | null;
   sections_done: number | null;
   omitted_lines: number | null;
   skipped: Record<string, number> | null;
@@ -34,7 +35,10 @@ export type Source = {
   job_id: string | null;
 };
 export type Interval = { open: string; close: string };
-export type EvidenceGroup = { line: string } | { item: string; price: string };
+export type EvidenceGroup = ({ line: string } | { item: string; price: string }) & {
+  location?: string;
+};
+export type LocationChoice = { id: string; label: string; citation: string };
 export type Value = {
   category: string;
   name: string;
@@ -46,6 +50,11 @@ export type Value = {
 export type Fact = Value & { id: string };
 export type Version = { version: number; confirmed_at: string; confirmed_by: string };
 export type Sheet = {
+  selected_location: LocationChoice | null;
+  location_choices: LocationChoice[];
+  multiple_locations: boolean;
+  confirmed_address: string | null;
+  location_revision: number;
   facts: Fact[];
   revision: number;
   version: number;

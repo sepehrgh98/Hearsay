@@ -17,7 +17,8 @@ from app.agents.collection_planner import CollectionPlanner, Decision
 from app.business.coverage import coverage
 from app.business.evidence import suspicious
 from app.business.extractor import Extraction, extract
-from app.business.merge import conflicts, merge
+from app.business.locations import bind
+from app.business.merge import conflicts
 from app.business.models import Source
 from app.business.reader import Reader, priority
 from app.business.sections import PagePlan, Section, input_bytes, plan_sections
@@ -35,6 +36,13 @@ def safe_label(text: str) -> str:
     return "" if suspicious(text) else text
 
 
+def location_link(url: str, label: str) -> bool:
+    return any(
+        word in (url + " " + safe_label(label)).casefold()
+        for word in ("locations", "branches", "find-us", "our stores")
+    )
+
+
 def stop_reason(job: Job) -> str | None:
     state = job.state
     if state.stop:
@@ -43,7 +51,9 @@ def stop_reason(job: Job) -> str | None:
         return "page_limit"
     if job.model_calls >= MAX_CALLS:
         return "call_limit"
-    if state.stagnant >= 3:
+    if state.stagnant >= 3 and not any(
+        location_link(u, state.labels.get(u, "")) for u in state.pending or []
+    ):
         return "no_progress"
     if state.pending == []:
         return "complete"
@@ -87,16 +97,25 @@ class Collection:
     async def plan(self) -> str | None:
         job = self.job
         state = job.state
-        urls = sorted(self.reader.pending, key=priority)[:50]
+        urls = sorted(
+            self.reader.pending,
+            key=lambda u: (
+                not location_link(str(u), self.reader.labels.get(str(u), "")),
+                priority(u),
+            ),
+        )[:50]
+        if location_link(str(urls[0]), self.reader.labels.get(str(urls[0]), "")):
+            return str(urls[0])
         if not job.pages_read or job.mode == "deterministic" or state.fallback:
             return str(urls[0])
-        disputes = conflicts(state.facts)
+        eligible = state.locations.eligible(planning=True)
+        disputes = conflicts(eligible)
         prompt = json.dumps(
             dict(
                 business_type=job.business_type,
                 pages_read=job.pages_read,
-                validated_facts=len(state.facts),
-                coverage=coverage(job.business_type, state.facts).model_dump(),
+                validated_facts=len(eligible),
+                coverage=coverage(job.business_type, eligible).model_dump(),
                 disagreements=[options[0].name for options in disputes.values()],
                 available_pages=[
                     dict(
@@ -114,7 +133,10 @@ class Collection:
             await self.reserve()
             try:
                 decision = (await CollectionPlanner(self.client).run(state=prompt)).content
-                return choose(decision, urls, bool(disputes))
+                choice = choose(decision, urls, bool(disputes))
+                if not choice and state.locations.multiple and not eligible:
+                    return str(urls[0])
+                return choice
             except (LLMTransientError, TimeoutError):
                 break
             except (LLMError, ValueError):
@@ -173,6 +195,13 @@ class Collection:
             checkpoint.pending = list(map(str, self.reader.pending))
             checkpoint.labels = self.reader.labels.copy()
             checkpoint.seen = list(map(str, self.reader.seen))
+        if source:
+            checkpoint.locations.discover(source)
+            if any(
+                location_link(u, checkpoint.labels.get(u, "")) for u in checkpoint.pending or []
+            ):
+                checkpoint.locations.multiple = True
+            checkpoint.facts = checkpoint.locations.eligible()
         job.pages_read += 1
         await save(self.conn, job, source)
         return {"phase": "extract"}
@@ -210,7 +239,12 @@ class Collection:
                 checkpoint.sections_done += 1
                 checkpoint.rejected.update(result.rejected)
                 checkpoint.rejected_groups.update(result.rejected_groups)
-                checkpoint.facts = merge([*checkpoint.facts, *result.facts])
+                for fact in result.facts:
+                    bound = bind(source, fact)
+                    if not bound:
+                        checkpoint.rejected["unsupported_location"] += 1
+                    checkpoint.locations.provisional.extend(bound)
+                checkpoint.facts = checkpoint.locations.eligible()
             if reason != "ok":
                 checkpoint.skipped[reason] += 1
             checkpoint.in_flight = None
@@ -225,9 +259,12 @@ class Collection:
         plan = checkpoint.page_plan
         if plan is None:
             plan = plan_sections(source, input_bytes(self.client))
+            if checkpoint.paste_id or checkpoint.schema_version < 4:
+                checkpoint.locations.discover(source)
+                checkpoint.facts = checkpoint.locations.eligible()
             plan.before = len(checkpoint.facts)
             checkpoint.page_plan = plan
-            checkpoint.schema_version = 3
+            checkpoint.schema_version = 4
             checkpoint.warnings.extend(source.warnings)
             if plan.blocked:
                 checkpoint.warnings.append("Skipped possible instructions for AI.")
@@ -273,6 +310,8 @@ async def collect(graph: Collection) -> str | None:
     """Use the same deadline, durable recovery and publication in replay and live jobs."""
     job = graph.job
     error = None
+    if job.state.schema_version < 4 and (job.pages_read or job.state.start_revision is None):
+        return await finish(graph.conn, job, "business_changed")
     deadline = timeout(max(0, job.remaining_seconds()))
     try:
         async with deadline:

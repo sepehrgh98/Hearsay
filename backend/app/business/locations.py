@@ -1,0 +1,218 @@
+"""Bind each proof to explicit evidence on its own source before merging facts."""
+
+import re
+from collections import Counter
+from uuid import uuid4
+
+from pydantic import BaseModel, Field
+
+from app.business.evidence import suspicious
+from app.business.merge import merge
+from app.business.models import Fact, LineProof, Source
+
+ALIASES = {
+    "street": "st",
+    "avenue": "ave",
+    "boulevard": "blvd",
+    "road": "rd",
+    "drive": "dr",
+    "lane": "ln",
+    "place": "pl",
+    "court": "ct",
+    "parkway": "pkwy",
+    "terrace": "ter",
+    "east": "e",
+    "west": "w",
+    "north": "n",
+    "south": "s",
+}
+STREET = re.compile(
+    r"(?:address:\s*)?(\d+[a-z]?)\s+([\w'’-]+(?:\s+[\w'’-]+){0,6})\s+"
+    r"(street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|place|pl|"
+    r"court|ct|parkway|pkwy|terrace|ter|way|square|trail|highway|crescent|cres)"
+    r"(?:\s+(east|west|north|south|[ewns]))?"
+    r"(?:,?\s+(?:unit\s*|suite\s*|#)([\w-]+))?"
+    r"(?:,\s*([a-zÀ-ÿ' -]{2,45})(?:,\s*(?:on|ontario|bc|qc|ab|canada))?"
+    r"(?:,?\s+[a-z]\d[a-z]\s*\d[a-z]\d)?)?",
+    re.I,
+)
+BOUNDARY = re.compile(
+    r"^(?:footer|copyright|©|privacy|follow us|subscribe|newsletter|"
+    r"all locations|our locations|locations|contact us|branch:|location:|find us|social media|"
+    r".{1,50} (?:location|branch)|\d+\s+\w+.*(?:street|avenue|road|blvd)\b)",
+    re.I,
+)
+MULTIPLE = re.compile(
+    r"\b(?:our locations|locations and hours|all (?:our )?(?:locations|branches)|"
+    r"(?:two|three|several|multiple|\d+) (?:branches|locations))\b",
+    re.I,
+)
+GLOBAL = re.compile(r"\b(?:at |across )?all (?:our )?(?:locations|branches)\b", re.I)
+
+
+class Address(BaseModel, frozen=True):
+    street: str
+    unit: str = ""
+    city: str = ""
+
+    def matches(self, other: "Address") -> bool:
+        return (
+            self.street == other.street
+            and self.unit == other.unit
+            and (not self.city or not other.city or self.city == other.city)
+        )
+
+
+def address(line: str) -> Address | None:
+    if len(line) > 180 or suspicious(line):
+        return None
+    match = STREET.fullmatch(" ".join(line.replace(".", "").strip(" \u200b").casefold().split()))
+    if not match:
+        return None
+    number, name, suffix, direction, unit, city = match.groups("")
+    if city in {"unit", "suite"}:
+        return None
+    street = " ".join(
+        [number, name, ALIASES.get(suffix, suffix), ALIASES.get(direction, direction)]
+    ).strip()
+    return Address(street=street, unit=unit, city=city.strip())
+
+
+class Candidate(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid4()))
+    label: str
+    key: Address
+    citation: str
+
+
+class ScopedFact(BaseModel):
+    fact: Fact
+    anchor: Address | None = None
+    shared: bool = False
+
+
+class Locations(BaseModel):
+    target: Address | None = None
+    revision: int = 0
+    multiple: bool = False
+    choices: list[Candidate] = Field(default_factory=list)
+    provisional: list[ScopedFact] = Field(default_factory=list)
+    counts: Counter[str] = Field(default_factory=Counter)
+
+    def discover(self, source: Source) -> None:
+        if source.read_status != "ok":
+            return
+        for i, line in enumerate(source.sentences):
+            if len(line) > 500 or suspicious(line):
+                continue
+            if MULTIPLE.search(line):
+                self.multiple = True
+            key = address(line)
+            if not key:
+                continue
+            if self.target and not self.target.matches(key):
+                self.multiple = True
+            if any(c.key == key or (not key.city and c.key.matches(key)) for c in self.choices):
+                continue
+            if any(not c.key.matches(key) for c in self.choices):
+                self.multiple = True
+            if key.city:
+                self.choices = [c for c in self.choices if c.key.city or not c.key.matches(key)]
+            if len(self.choices) < 100:
+                self.choices.append(
+                    Candidate(label=line, key=key, citation=f"[{source.doc_id}:{i}]")
+                )
+            else:
+                self.multiple = True
+
+    def eligible(self, *, planning: bool = False) -> list[Fact]:
+        selected = []
+        target_cities = {
+            c.key.city
+            for c in self.choices
+            if self.target and self.target.matches(c.key) and c.key.city
+        }
+        counts: Counter[str] = Counter()
+        for entry in self.provisional:
+            if entry.shared:
+                result = "business_wide"
+            elif self.target and entry.anchor:
+                result = "selected" if self.target.matches(entry.anchor) else "other"
+                if result == "selected" and (
+                    len(target_cities) > 1
+                    or any(
+                        self.target.matches(c.key)
+                        and not entry.anchor.matches(c.key)
+                        or entry.anchor.matches(c.key)
+                        and not self.target.matches(c.key)
+                        for c in self.choices
+                    )
+                ):
+                    result = "uncertain"
+            elif self.multiple or (
+                self.target
+                and self.choices
+                and not any(self.target.matches(c.key) for c in self.choices)
+            ):
+                result = "uncertain"
+            elif planning:
+                continue
+            else:
+                result = "single"
+            counts[result] += 1
+            if result not in {"uncertain", "other"}:
+                selected.append(entry.fact)
+        if not planning:
+            self.counts = counts
+        return merge(selected)
+
+
+def anchor_for(lines: list[str], index: int) -> tuple[int, Address] | None:
+    # Only a short, uninterrupted block after a street address is attributable.
+    for pos in range(index, max(-1, index - 17), -1):
+        line = lines[pos]
+        if suspicious(line):
+            return None
+        key = address(line)
+        if key:
+            if pos != index and (
+                (pos and address(lines[pos - 1]))
+                or (pos + 1 < len(lines) and address(lines[pos + 1]))
+            ):
+                return None
+            return pos, key
+        if BOUNDARY.search(line) or MULTIPLE.search(line):
+            return None
+    return None
+
+
+def bind(source: Source, fact: Fact) -> list[ScopedFact]:
+    result = []
+    for proof in fact.evidence_groups or []:
+        refs = [proof.line] if isinstance(proof, LineProof) else [proof.item, proof.price]
+        i = int(refs[0].rsplit(":", 1)[1][:-1])
+        line = source.sentences[i]
+        shared = (fact.category in ("services", "dietary") and bool(GLOBAL.search(line))) or (
+            fact.category == "about"
+            and fact.name == "year opened"
+            and bool(
+                re.search(r"\b(?:company|brand|business) (?:was )?(?:founded|opened)\b", line, re.I)
+            )
+        )
+        anchor = None if shared else anchor_for(source.sentences, i)
+        if fact.category == "basics" and fact.name == "address":
+            proposed = address(fact.display_value)
+            if not anchor or anchor[0] != i or not proposed or not anchor[1].matches(proposed):
+                continue
+        if anchor:
+            ref = f"[{source.doc_id}:{anchor[0]}]"
+            proof = proof.model_copy(update={"location": ref})
+            refs = list(dict.fromkeys([ref, *refs]))
+        result.append(
+            ScopedFact(
+                fact=fact.model_copy(update={"citations": refs, "evidence_groups": [proof]}),
+                anchor=anchor[1] if anchor else None,
+                shared=shared,
+            )
+        )
+    return result

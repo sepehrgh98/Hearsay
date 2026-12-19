@@ -13,6 +13,7 @@ from psycopg.types.json import Jsonb
 
 type AuditAction = Literal[
     "business.created",
+    "business.location_selected",
     "business.deleted",
     "fact.added",
     "fact.edited",

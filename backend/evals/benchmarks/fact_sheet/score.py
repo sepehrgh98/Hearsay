@@ -174,7 +174,7 @@ def availability_matches(fact: Row, line: str) -> bool:
     """A boolean requires a direct statement about the named service or dietary option."""
     value = fact["standard_value"]
     name = text(fact["name"])
-    quote = text(line).rstrip(".!")
+    quote = re.sub(r" (at|across) all (our )?(locations|branches)$", "", text(line).rstrip(".!"))
     if not isinstance(value, bool):
         return name == "delivery provider" and bool(
             re.search(
@@ -209,6 +209,85 @@ def availability_matches(fact: Row, line: str) -> bool:
     )
 
 
+def street_key(value: str) -> tuple[str, str]:
+    """Independent normalization for benchmark targets and quoted address lines."""
+    parts = text(value).replace(".", "").removeprefix("address: ").split(",")
+    street = parts.pop(0)
+    if parts and re.match(r"\s*(unit|suite|#)", parts[0]):
+        street += " " + parts.pop(0).strip()
+    aliases = {
+        "avenue": "ave",
+        "street": "st",
+        "road": "rd",
+        "boulevard": "blvd",
+        "east": "e",
+        "west": "w",
+        "north": "n",
+        "south": "s",
+        "suite": "unit",
+    }
+    street = " ".join(aliases.get(w, w) for w in street.replace("#", "unit ").split())
+    city = re.sub(r"\s+[a-z]\d[a-z] \d[a-z]\d$", "", parts[0].strip()) if parts else ""
+    return street, city
+
+
+def location_check(fact: Row, docs: dict[str, list[str]], target: str) -> str:
+    """Check the quoted anchor against the reference independently of worker decisions."""
+    if not fact.get("evidence_groups"):
+        return "uncertain" if target else "ok"
+    for proof in fact["evidence_groups"]:
+        value_ref = proof.get("line", proof.get("item", ""))
+        match = re.fullmatch(r"\[([^:]+):(\d+)\]", value_ref)
+        if not match or match[1] not in docs or int(match[2]) >= len(docs[match[1]]):
+            return "uncertain"
+        lines = docs[match[1]]
+        i = int(match[2])
+        if "location" not in proof:
+            if target and not (
+                (
+                    fact["category"] in ("services", "dietary")
+                    and re.search(r"\ball (?:our )?(?:branches|locations)\b", text(lines[i]))
+                )
+                or (
+                    fact["category"] == "about"
+                    and fact["name"] == "year opened"
+                    and re.search(
+                        r"\b(company|business|brand) (was )?(founded|opened)", text(lines[i])
+                    )
+                )
+            ):
+                return "uncertain"
+            continue
+        ref = re.fullmatch(r"\[([^:]+):(\d+)\]", proof["location"])
+        if not ref or ref[1] != match[1]:
+            return "uncertain"
+        start = int(ref[2])
+        if not 0 <= i - start <= 16:
+            return "uncertain"
+        street, city = street_key(lines[start])
+        if not re.fullmatch(
+            r"\d+[a-z]? .+ (?:st|ave|rd|blvd|way|trail|dr|drive|court|ct|pl|"
+            r"place|terrace|ter|pkwy|parkway|crescent|cres|lane|ln|square|highway)"
+            r"(?: [ewns])?(?: unit [\w-]+)?",
+            street,
+        ):
+            return "uncertain"
+        if target:
+            expected, town = street_key(target)
+            if street != expected or (town and city and town != city):
+                return "other"
+        if any(
+            re.search(
+                r"^(footer|privacy|follow us|subscribe|©|location:|branch:|"
+                r".+ (?:location|branch)$|\d+\s+.+ (?:street|ave|st|road|rd|avenue)\b)",
+                text(line),
+            )
+            for line in lines[start + 1 : i + 1]
+        ):
+            return "uncertain"
+    return "ok"
+
+
 def proofs_supported(fact: Row, docs: dict[str, list[str]]) -> bool:
     """Audit persisted roles independently, retaining the original flat-report scoring."""
     lines = lines_for(fact, docs)
@@ -223,8 +302,11 @@ def proofs_supported(fact: Row, docs: dict[str, list[str]]) -> bool:
     for group in groups:
         if not isinstance(group, dict):
             return False
-        paired = set(group) == {"item", "price"}
-        if not paired and set(group) != {"line"}:
+        roles = set(group) - {"location"}
+        if "location" in group:
+            refs.append(group["location"])
+        paired = roles == {"item", "price"}
+        if not paired and roles != {"line"}:
             return False
         current = [group["item"], group["price"]] if paired else [group["line"]]
         if not all(ref in fact["citations"] for ref in current):
@@ -248,7 +330,7 @@ def proofs_supported(fact: Row, docs: dict[str, list[str]]) -> bool:
             return False
         if not any(text(line).endswith(text(fact["display_value"])) for line in lines):
             return False
-    return list(dict.fromkeys(refs)) == fact["citations"]
+    return list(dict.fromkeys(refs)) == fact["citations"] and location_check(fact, docs, "") == "ok"
 
 
 def ratio(a: int, b: int) -> float | None:
@@ -276,7 +358,7 @@ def measures(c: Counter[str]) -> Row:
 
 
 def score(
-    report: Row, pages: Row, gold: list[Row], reviews: Row
+    report: Row, pages: Row, gold: list[Row], reviews: Row, target: str = ""
 ) -> tuple[Row, dict[str, Counter[str]], list[Row]]:
     docs = {
         page["source"]["doc_id"]: page["source"]["sentences"]
@@ -290,6 +372,7 @@ def score(
     for item in gold:
         counts[item["category"]]["gold"] += 1
     review = []
+    location_totals: Counter[str] = Counter()
     seen = set()
     # Production publishes nothing when a collection fails. Retain partial facts locally.
     for fact in [] if report["error"] else report["state"]["facts"]:
@@ -297,7 +380,9 @@ def score(
         c = counts[key[0]]
         c["predicted"] += 1
         lines = lines_for(fact, docs)
-        literal = proofs_supported(fact, docs)
+        location = location_check(fact, docs, target) if "locations" in report["state"] else "ok"
+        location_totals[location] += 1
+        literal = proofs_supported(fact, docs) and location == "ok"
         token = hashlib.sha256(
             json.dumps([report["key"], key, sorted(set(lines))]).encode()
         ).hexdigest()[:16]
@@ -372,6 +457,24 @@ def score(
         rejected=report["state"]["rejected"],
         censored_links=report["censored"],
     )
+    if "locations" in report["state"]:
+        scope = report["state"]["locations"]
+        published = {ref for f in report["state"]["facts"] for ref in f["citations"]}
+        excluded = sum(
+            1
+            for entry in scope.get("provisional", [])
+            if target
+            and location_check(entry["fact"], docs, target) == "other"
+            and not set(entry["fact"]["citations"]).issubset(published)
+        )
+        metrics.update(
+            correctly_excluded=excluded,
+            scenario=report["scenario"],
+            wrong_location=location_totals["other"],
+            unverified_location=location_totals["uncertain"],
+            location_counts=scope["counts"],
+            selection_required=bool(scope["multiple"] and not scope["target"]),
+        )
     if "trace" in report:
         metrics["stages"] = stages(report)
         metrics["complete"] = report["state"].get("complete")
@@ -384,6 +487,7 @@ def compare(keys: list[str], output_dir: Path) -> None:
     decisions = output_dir / "reviews.json"
     reviews = json.loads(decisions.read_text()) if decisions.exists() else {}
     output: Row = {}
+    scenarios = set()
     for mode in MODES:
         categories: dict[str, Counter[str]] = defaultdict(Counter)
         businesses: Row = {}
@@ -396,8 +500,15 @@ def compare(keys: list[str], output_dir: Path) -> None:
                 != hashlib.sha256(raw + gold + report["model"].encode()).hexdigest()
             ):
                 raise ValueError(f"Changed inputs for {key}")
+            scenarios.add(report.get("scenario", "legacy"))
+            if len(scenarios) > 1:
+                raise ValueError("Do not mix assisted and automatic runs")
             metrics, counts, review = score(
-                report, json.loads(raw), json.loads(gold)["facts"], reviews
+                report,
+                json.loads(raw),
+                json.loads(gold)["facts"],
+                reviews,
+                json.loads(gold)["location"],
             )
             (output_dir / f"{key}-{mode}.review.json").write_text(json.dumps(review, indent=2))
             businesses[key] = metrics
@@ -420,6 +531,15 @@ def compare(keys: list[str], output_dir: Path) -> None:
         ):
             values = [b[field] for b in businesses.values() if b[field] is not None]
             totals["mean_" + field] = round(mean(values), 3) if values else None
+        if "legacy" not in scenarios:
+            totals["scenario"] = next(iter(scenarios))
+            for metric in (
+                "wrong_location",
+                "unverified_location",
+                "selection_required",
+                "correctly_excluded",
+            ):
+                totals[metric] = sum(b[metric] for b in businesses.values())
         output[mode] = dict(
             overall=totals,
             businesses=businesses,

@@ -2,7 +2,7 @@
 title: Fact sheet evaluation
 summary: How to capture websites safely, check the draft references and compare the two collection strategies locally.
 status: guide
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Fact sheet evaluation
@@ -26,6 +26,18 @@ make eval-fact-sheet-compare ARGS="--run trial-1"
 Run sequentially. Add `ARGS="--run trial-1 --business antler"` to isolate a case. Completed results are reused by mode. Choose a new run name to repeat an experiment or change configuration. This replaces the refresh flag. The input digest checks local snapshot bytes, gold bytes and model name. Generated reports and full snapshots are ignored. The benchmark uses loopback Ollama with temperature 0 and seed 11 and disables tracing during inference. A fixed seed cannot guarantee identical results across hardware, model revisions or randomized prompt boundaries.
 
 Each replay starts at the homepage and follows only links in the frozen graph. The replay reader has no live fetch fallback. Both strategies use the same LangGraph workflow, limits, extractor and validation. For cost accounting, the ledger measures logical calls, including any provider retries. Timings cover local inference and collection work, excluding snapshot downloads. First fact time and precision are undefined for runs with no validated facts. Macro means omit undefined values. Each weekly day counts separately and a split day needs all its intervals.
+
+## Comparing branch selection
+
+Use separate run names for automatic collection and simulated owner selection. The default collector receives no reference address. With `--owner-assisted`, the runner supplies only the reference location as the simulated owner target for labeled cases. Rooster and Dineen have targets. All other cases follow the ordinary path. No expected facts are sent to a model. Apply the flag to both modes. Mixing scenarios in a run is rejected.
+
+~~~sh
+make eval-fact-sheet MODE=deterministic ARGS="--run assisted-1 --owner-assisted"
+make eval-fact-sheet MODE=agentic ARGS="--run assisted-1 --owner-assisted"
+make eval-fact-sheet-compare ARGS="--run assisted-1"
+~~~
+
+The independent scorer checks each anchor against the same source, the value position, intervening boundaries and the intended address. Wrong and unverified predictions remain in the denominator and receive no credit. Inspect `wrong_location`, `unverified_location`, `selection_required` and `correctly_excluded`. The last counter counts withheld proofs independently identified as belonging to another reference branch. A business can contribute several proofs. The worker's `location_counts` describe classification decisions. Historical reports retain their original scoring. Review unlabelled or ambiguous cases manually.
 
 ## Reading the diagnostics
 

@@ -81,3 +81,8 @@ CREATE TABLE IF NOT EXISTS business_suggestions (
     resolved_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS suggestions_business ON business_suggestions(business_id,status);
+
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS selected_location jsonb;
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS location_choices jsonb NOT NULL DEFAULT '[]';
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS location_revision bigint NOT NULL DEFAULT 0;
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS multiple_locations boolean NOT NULL DEFAULT false;

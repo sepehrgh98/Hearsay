@@ -2,10 +2,10 @@ import { useEffect, useState, createContext, useContext, type ReactNode } from "
 import { ArrowUpRight, FileText, LoaderCircle, Check, TriangleAlert } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { get, citation, date, errorText, type Source, type Value, type Job } from "@/lib/businesses-api";
+import { get, citation, date, errorText, type Source, type Value, type Job, type Sheet, type Change, type EvidenceGroup } from "@/lib/businesses-api";
 
 type Snapshot = Source & { sentences: string[] };
-type Point = { id: string; index?: number; priceIndex?: number };
+type Point = { id: string; index?: number; priceIndex?: number; locationIndex?: number };
 const Evidence = createContext<{ bid: string; sources: Source[]; open: (point: Point) => void }>({
   bid: "",
   sources: [],
@@ -94,11 +94,12 @@ function Panel({ point, close }: { point: Point; close: () => void }) {
                   id={i === point.index ? "quoted-line" : undefined}
                   className={
                     "flex gap-4 rounded-lg p-3 leading-6 " +
-                    (i === point.index || i === point.priceIndex ? "bg-supported-bg font-medium text-supported" : "")
+                    (i === point.index || i === point.priceIndex || i === point.locationIndex ? "bg-supported-bg font-medium text-supported" : "")
                   }
                 >
                   <span className="w-6 shrink-0 text-xs tabular-nums text-muted-foreground">{i}</span>
                   <span className="min-w-0 break-words">{line}</span>
+                  {i === point.locationIndex && <span className="ml-auto text-xs">Location</span>}
                   {point.priceIndex !== undefined && (i === point.index || i === point.priceIndex) && (
                     <span className="ml-auto text-xs font-medium">{i === point.index ? "Item" : "Price"}</span>
                   )}
@@ -127,13 +128,13 @@ function Quote({ id, index, priceIndex }: { id: string; index: number; priceInde
 }
 export function EvidenceLinks({ fact, quote = false }: { fact: Value; quote?: boolean }) {
   const { sources, open } = useContext(Evidence);
-  const groups = fact.evidence_groups ?? fact.citations.map((line) => ({ line }));
+  const groups: EvidenceGroup[] = fact.evidence_groups ?? fact.citations.map((line) => ({ line }));
   return (
     <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1">
       {groups.map((group) => {
         const ref = "line" in group ? group.line : group.item;
         const priceIndex = "price" in group ? citation(group.price).index : undefined;
-        const point = { ...citation(ref), priceIndex };
+        const point = { ...citation(ref), priceIndex, locationIndex: group.location ? citation(group.location).index : undefined };
         const s = sources.find((row) => row.id === point.id);
         return (
           <div key={ref} className="min-w-0 max-w-full">
@@ -236,6 +237,61 @@ export function Progress({ job }: { job: Job }) {
           ))}
       </details>
       <p className="text-muted-foreground">You can leave this page. We’ll keep working.</p>
+    </section>
+  );
+}
+
+export function LocationPicker({ sheet, change }: { sheet: Sheet; change: Change }) {
+  const { open } = useContext(Evidence);
+  const [chosen, choose] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, fail] = useState("");
+  const current = sheet.selected_location?.label ?? sheet.confirmed_address;
+  if (!sheet.multiple_locations) return null;
+  const choices = sheet.location_choices.filter((choice) => choice.label !== current);
+  async function save() {
+    fail("");
+    setSaving(true);
+    try {
+      await change("/location", { candidate_id: chosen }, "PUT");
+      choose("");
+    } catch (e) {
+      fail(errorText(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <section className="mb-5 rounded-xl border bg-surface p-4">
+      <h2 className="font-semibold">{current || "Choose a location"}</h2>
+      {current && sheet.version > 0 ? (
+        <p className="mt-1 text-sm text-muted-foreground">Add a separate business for another location.</p>
+      ) : choices.length ? (
+        <details open={!current}>
+          <summary className="mt-1 cursor-pointer text-sm">{current ? "Change location" : "We found several locations."}</summary>
+          <fieldset disabled={saving} className="my-3 space-y-2">
+            <legend className="sr-only">Business address</legend>
+            {choices.map((choice) => (
+              <div key={choice.id} className="flex flex-wrap items-center gap-3">
+                <label className="flex min-w-0 items-center gap-2">
+                  <input type="radio" name="location" checked={chosen === choice.id}
+                    onChange={() => choose(choice.id)} />
+                  <span className="break-words">{choice.label}</span>
+                </label>
+                <button className="text-sm text-running hover:underline"
+                  onClick={() => open(citation(choice.citation))}>View source</button>
+              </div>
+            ))}
+          </fieldset>
+          <p className="mb-3 text-sm text-muted-foreground">
+            This clears earlier website suggestions. Read again to get facts for this location.
+          </p>
+          <Button disabled={!chosen || saving} onClick={save}>Choose location</Button>
+          {error && <p role="alert" className="mt-2 text-review">{error}</p>}
+        </details>
+      ) : !current ? (
+        <p className="mt-1 text-sm">No clear address found. Paste the location and its details.</p>
+      ) : null}
     </section>
   );
 }

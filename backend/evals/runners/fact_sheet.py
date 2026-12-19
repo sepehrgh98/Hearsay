@@ -17,6 +17,7 @@ from psycopg.conninfo import make_conninfo
 from app.agents.fact_extractor import Proposal
 from app.business.evidence import suspicious
 from app.business.extractor import Extraction, extract
+from app.business.locations import address as parse_address
 from app.business.models import Source
 from app.business.reader import Reader
 from app.business.sections import PagePlan, Section
@@ -95,10 +96,15 @@ class TimedCollection(Collection):
             oversized=plan.oversized,
         )
         self.pages.append(page)
+        held = sum(self.job.state.locations.counts[k] for k in ("uncertain", "other"))
         try:
             await super().process_page(source, plan)
         finally:
-            page["duplicates"] = plan.before + page["normalized"] - len(self.job.state.facts)
+            counts = self.job.state.locations.counts
+            page["withheld"] = counts["uncertain"] + counts["other"] - held
+            page["duplicates"] = max(
+                0, plan.before + page["normalized"] - len(self.job.state.facts) - page["withheld"]
+            )
 
     async def extract_section(self, source: Source, section: Section) -> Extraction:
         page = self.pages[-1]
@@ -152,14 +158,16 @@ class TimedCollection(Collection):
         return result
 
 
-async def run_case(key: str, mode: str, url: str, run: str) -> None:
+async def run_case(key: str, mode: str, url: str, run: str, assisted: bool = False) -> None:
     kind, start = SITES[key]
     raw = (SNAP / f"{key}.json").read_bytes()
     gold = (DATA / "gold" / f"{key}.json").read_bytes()
     digest = hashlib.sha256(raw + gold + MODEL.encode()).hexdigest()
+    scenario = "owner_assisted" if assisted else "automatic"
     target = directory(run) / f"{key}-{mode}.json"
     if target.exists():
-        if json.loads(target.read_text())["digest"] != digest:
+        previous = json.loads(target.read_text())
+        if previous["digest"] != digest or previous.get("scenario") != scenario:
             raise ValueError("Inputs changed. Choose a new --run.")
         return
     print("start", key, mode, flush=True)
@@ -172,6 +180,7 @@ async def run_case(key: str, mode: str, url: str, run: str) -> None:
         demo_mode=False,
     )
     metadata = await manifest(config)
+    metadata["scenario"] = scenario
     path = target.parent / "manifest.json"
     if path.exists():
         if json.loads(path.read_text()) != metadata:
@@ -196,6 +205,12 @@ async def run_case(key: str, mode: str, url: str, run: str) -> None:
         )
         job = await claim(conn)
         assert job and job.business_id == bid
+        if assisted and (label := json.loads(gold)["location"]):
+            key_address = parse_address(label)
+            if not key_address:
+                raise ValueError("Invalid assisted address")
+            job.state.locations.target = key_address
+            job.state.locations.multiple = True
         graph = TimedCollection(conn, job, client, reader)
         graph.pages = []
         graph.measurements = measured
@@ -217,6 +232,7 @@ async def run_case(key: str, mode: str, url: str, run: str) -> None:
             raise RuntimeError("Incomplete call ledger")
         report = dict(
             key=key,
+            scenario=scenario,
             mode=mode,
             digest=digest,
             snapshot_sha256=hashlib.sha256(raw).hexdigest(),
@@ -254,6 +270,11 @@ async def main() -> None:
     parser.add_argument(
         "mode", choices=["snapshot", "agentic", "deterministic", "compare", "review"]
     )
+    parser.add_argument(
+        "--owner-assisted",
+        action="store_true",
+        help="Simulate explicit owner selection using the benchmark target for both modes",
+    )
     parser.add_argument("--business", choices=list(SITES))
     parser.add_argument("--run", help="Experiment name under results/fact_sheet/runs")
     args = parser.parse_args()
@@ -287,6 +308,7 @@ async def main() -> None:
                     args.mode,
                     make_conninfo(db, options=f"-csearch_path={schema.as_string(None)}"),
                     args.run,
+                    args.owner_assisted,
                 )
             finally:
                 await conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(schema))

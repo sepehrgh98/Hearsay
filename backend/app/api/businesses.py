@@ -37,6 +37,11 @@ class Read(BaseModel):
     mode: Mode = "agentic"
 
 
+class Selection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    candidate_id: UUID
+
+
 class Pasted(BaseModel):
     text: str = Field(min_length=1, max_length=2_000_000)
 
@@ -117,7 +122,10 @@ async def queue(sheet: Sheet, mode: Mode, text: str | None = None) -> dict[str, 
     if source and not source.sentences:
         raise ValueError
     state = dict(
-        start_revision=sheet.revision, paste_id=source.doc_id if source else None, schema_version=3
+        start_revision=sheet.revision,
+        paste_id=source.doc_id if source else None,
+        schema_version=4,
+        locations=sheet.location_state().model_dump(mode="json"),
     )
     await sheet.conn.execute(
         """INSERT INTO business_read_jobs(id,business_id,mode,state)
@@ -129,6 +137,11 @@ async def queue(sheet: Sheet, mode: Mode, text: str | None = None) -> dict[str, 
     return {"job_id": job}
 
 
+@router.put("/{bid}/location")
+async def select_location(sheet: Editing, body: Selection):
+    return await sheet.select_location(body.candidate_id)
+
+
 @router.post("/{bid}/reads", status_code=202)
 async def read(sheet: Current, body: Read | None = None):
     return await queue(sheet, body.mode if body else "agentic")
@@ -137,6 +150,7 @@ async def read(sheet: Current, body: Read | None = None):
 @router.get("/{bid}/reads")
 async def latest_read(sheet: Current):
     jobs = await sheet.children("""SELECT (to_jsonb(j)-'state')||jsonb_build_object(
+        'location_counts',state->'locations'->'counts',
         'complete',state->'complete','skipped',state->'skipped',
         'sections_done',state->'sections_done','omitted_lines',state->'omitted_lines',
         'missing',state->'missing','warnings',state->'warnings',
@@ -149,6 +163,7 @@ async def latest_read(sheet: Current):
 async def progress(sheet: Current, job_id: UUID):
     return await sheet.one(
         """SELECT (to_jsonb(j)-'state')||jsonb_build_object(
+        'location_counts',state->'locations'->'counts',
         'complete',state->'complete','skipped',state->'skipped',
         'sections_done',state->'sections_done','omitted_lines',state->'omitted_lines',
         'warnings',state->'warnings','missing',state->'missing','rejected',state->'rejected',
@@ -180,6 +195,13 @@ async def source(sheet: Current, sid: UUID):
 async def facts(sheet: Current) -> dict[str, Any]:
     return dict(
         revision=sheet.revision,
+        location_choices=sheet.business["location_choices"],
+        selected_location=sheet.business["selected_location"],
+        multiple_locations=sheet.business["multiple_locations"],
+        location_revision=sheet.business["location_revision"],
+        confirmed_address=sheet.confirmed_addresses()[0]
+        if len(sheet.confirmed_addresses()) == 1
+        else None,
         version=sheet.version,
         changed=sheet.latest is None
         or sheet.latest["facts"]

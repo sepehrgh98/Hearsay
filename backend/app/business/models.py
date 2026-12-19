@@ -22,11 +22,15 @@ class Source(Document):
 type StandardValue = str | bool | dict[str, str | None] | list[dict[str, str]]
 
 
-class LineProof(BaseModel, frozen=True, extra="forbid"):
+class LocationProof(BaseModel, frozen=True, extra="forbid"):
+    location: str | None = Field(default=None, exclude_if=lambda v: v is None)
+
+
+class LineProof(LocationProof, frozen=True):
     line: str
 
 
-class PriceProof(BaseModel, frozen=True, extra="forbid"):
+class PriceProof(LocationProof, frozen=True):
     item: str
     price: str
 

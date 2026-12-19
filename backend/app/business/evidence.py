@@ -60,6 +60,7 @@ def check_item(name: str) -> None:
 
 
 def availability(line: str, key: str) -> bool:
+    line = re.sub(r" (?:at|across) all (?:our )?(?:locations|branches)[.!]?$", "", line, flags=re.I)
     subject = re.escape(key)
     if not contains(line, key):
         raise ValueError("unsupported_scope")
