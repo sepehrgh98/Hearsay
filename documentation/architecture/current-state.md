@@ -68,6 +68,10 @@ The HTML reader appends a short page title as a numbered line when the body does
 
 A matching “About” heading can identify the business name at the start of a descriptive homepage title. Schedules accept abbreviated weekdays and a dash before the time range. Unpriced menu names may appear before an ingredient description within five lines of a food or drinks heading in the same section. Skip ambiguous options and retain the original line as evidence.
 
+### Collection strategy evaluation
+
+The final automatic comparison matched 76 of 120 draft facts in both modes. With explicit owner branch selection both modes matched 94. Fixed priorities used fewer calls in both scenarios. ADR 0072 recommends fixed collection as the candidate default. The currently implemented API default is agentic pending reviewed release evidence. The quality gate remains open.
+
 ### Location isolation
 
 [ADR 0071](../decisions/0071-branch-headings.md) covers branch names immediately before an address. The worker checks that address before looking backward. It accepts Canadian postal codes followed by Canada and combines compatible address variants after filtering for location. The shorter quote retains the evidence from both forms.

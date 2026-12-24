@@ -217,7 +217,7 @@ Show the detailed design for each commit before coding. Wait for approval, run m
 | 5 | Add location selection, scope-aware coverage and publication, API and screen. ADR 0069. | Late branch discovery, shared footer, mismatched unit, stale choice, owner isolation and audit tests pass. | Complete |
 | 5a | Correct directions links and title evidence. Combine bounded rules with contextual extraction, retry malformed output once and track the source of proposals. ADR 0070. | Five-site fixed replay, altered citations, duplicate evidence, timeout survival, branch selection and owner protection. | Complete. 36/44 draft matches and 38/38 citation checks. |
 | 5b | Correct branch headings, address variants, weekday formats and described menu items. ADR 0071. | Reproduce the two branch errors and replay Fika, Dineen and Rooster. | Complete. All three met the agreed diagnostic targets. |
-| 6 | Repeat frozen comparison, document reviewed results, unresolved gaps and strategy recommendation. ADR 0072. | Reconcile ledger, scores and all gates. Record pending human decisions explicitly. | Pending. Draft reference review started. Full evaluation and owner review remain open. |
+| 6 | Repeat frozen comparison, document reviewed results, unresolved gaps and strategy recommendation. ADR 0072. | Reconcile ledger, scores and all gates. Record pending human decisions explicitly. | Complete for implementation review. One final round per mode and scenario; remaining validation deferred by owner approval. |
 
 ### Five-site diagnostic · 18 December 2026
 
@@ -247,6 +247,55 @@ The independent scorer flagged both misplaced names when applied to the earlier 
 | Rooster | Broadview Avenue | 8/17 | 8/8 |
 
 Neither assisted run published wrong-branch facts. Both retained a single address. The Broadview address has two quotes. The Yonge heading “Dineen Coffee” differed from the reference company name. Fika supplied seven additional menu items and missed the opening year. These extras have citation support but no human approval. The full comparison and restaurant owner review remain open.
+
+### Final implementation evaluation · 23 December 2026
+
+The owner approved finishing the implementation and opening the PR with the quality gate still open. The locked code is commit `84abcbb`, local Qwen3 8B, temperature 0 and seed 11. All ten original website snapshots and 120 draft labels retained their recorded hashes. The final automatic and owner-assisted runs each evaluated both strategies once using identical settings within that scenario. Assisted runs selected the Yonge Street and Broadview Avenue addresses from the reference for both strategies. Historical Phase 11 results are shown for context because the original model digest could not be verified.
+
+| Scenario | Strategy | Draft matches | Suggestions | Strict precision | Recall | F1 | Total seconds | Logical model calls |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Phase 11 baseline | Fixed | 25/120 | 40 | 62.50% | 20.83% | 31.25% | 967.79 | 33 |
+| Phase 11 baseline | Agentic | 18/120 | 23 | 78.26% | 15.00% | 25.17% | 1018.14 | 67 |
+| Phase 11.5 automatic | Fixed | 76/120 | 99 | 76.77% | 63.33% | 69.41% | 489.95 | 152 |
+| Phase 11.5 automatic | Agentic | 76/120 | 100 | 76.00% | 63.33% | 69.09% | 545.48 | 184 |
+| Phase 11.5 owner-assisted | Fixed | 94/120 | 117 | 80.34% | 78.33% | 79.32% | 511.09 | 156 |
+| Phase 11.5 owner-assisted | Agentic | 94/120 | 118 | 79.66% | 78.33% | 78.99% | 571.70 | 192 |
+
+All final suggestions passed the automated citation checks (99/99 and 100/100 in automatic mode, 117/117 and 118/118 assisted). Both automatic runs requested location selection for two businesses. Both assisted runs excluded other or uncertain branches, with zero wrong-location facts detected by the revised scorer. The selected address appeared once in each assisted result. These counts report automated checks. Every extra suggestion still requires semantic review.
+
+| Category | Draft labels | Baseline fixed / agentic matches | Automatic fixed / agentic matches | Assisted fixed / agentic matches |
+| --- | ---: | ---: | ---: | ---: |
+| basics | 32 | 5 / 5 | 22 / 22 | 26 / 26 |
+| hours | 54 | 19 / 12 | 40 / 40 | 54 / 54 |
+| services | 9 | 1 / 1 | 1 / 1 | 1 / 1 |
+| dietary | 2 | 0 / 0 | 0 / 0 | 0 / 0 |
+| menu | 20 | 0 / 0 | 12 / 12 | 12 / 12 |
+| about | 3 | 0 / 0 | 1 / 1 | 1 / 1 |
+
+| Business | Draft labels | Automatic fixed / agentic matches | Assisted fixed / agentic matches |
+| --- | ---: | ---: | ---: |
+| Richmond Station | 14 | 9 / 9 | 9 / 9 |
+| Edulis | 5 | 4 / 4 | 4 / 4 |
+| Antler | 10 | 10 / 10 | 10 / 10 |
+| Union | 14 | 12 / 12 | 12 / 12 |
+| Blackbird | 1 | 1 / 1 | 1 / 1 |
+| Emmer | 21 | 18 / 18 | 18 / 18 |
+| Harbord Bakery | 12 | 10 / 10 | 10 / 10 |
+| Fika | 13 | 12 / 12 | 12 / 12 |
+| Dineen | 13 | 0 / 0 | 10 / 10 |
+| Rooster | 17 | 0 / 0 | 8 / 8 |
+
+The fixed strategy is the recommended candidate for the eventual default. It recovered identical draft matches for every business in both scenarios. It used 17.4% fewer logical calls in automatic mode and 18.8% fewer in assisted mode, with wall time about 10% lower in each scenario. Both approaches spent zero dollars on paid models. The API currently defaults to agentic. Changing the default requires approval after validation.
+
+### Deferred validation and release status
+
+- The assistant checked all 120 reference labels against saved text and flagged 14 for human decisions. Keep the original labels and strict scores. Freeze an agreed reviewed reference and review unmatched suggestions before calculating reviewed precision and recall.
+- The final fixed assisted run recovered 94/120 labels, below the 80% recall threshold. Strict precision is 80.34%, below 95%. Its 23 unmatched suggestions may include correct facts outside the draft. No reviewed precision or recall is available. Services and dietary coverage remain particularly weak.
+- The intermediate-revision ablation and the two additional final rounds per strategy and scenario are deferred. The single final round establishes preliminary comparison results. Median, worst-case and repeatability estimates remain unavailable.
+- The 491 automated tests and 17 database integration tests passed at the implementation revision. Restaurant owner sign-off and manual evidence review remain pending. The ten sites are development and regression cases.
+- Phase 11.5 implementation is complete for merge review. The quality and release gates remain open, including the Phase 12 dependency. See ADR 0072 for the strategy decision and follow-up validation.
+
+Private reports live under the ignored evaluation results tree (`runs/final-auto-1`, `runs/final-assisted-1` and `runs/phase115`). The original comparison remains available separately. Commit only the aggregate metrics and decisions.
 
 ## 11. Rollout and rollback
 

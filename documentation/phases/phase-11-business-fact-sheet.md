@@ -246,3 +246,7 @@ Cells show matches / predictions, followed by pages, calls and elapsed seconds. 
 | About | 3 | 0/0 | 0/0 |
 
 Fixed priorities found more reference facts at lower cost in calls. Neither strategy meets the agreed targets. The next experiment should isolate slow pages, distinguish location-specific evidence and exclude navigation headings before repeating the comparison. Recheck the original labels before using the benchmark for a release decision.
+
+### Phase 11.5 follow-up
+
+The [Phase 11.5 implementation evaluation](phase-11.5-extraction-reliability.md) documents the reliability and hybrid extraction changes. The original strict fixed result of 25/120 matches improved to 76/120 automatically and 94/120 with owner-assisted branch selection. The owner approved closing implementation work with review and validation deferred. The Phase 11 quality and release gates remain open.

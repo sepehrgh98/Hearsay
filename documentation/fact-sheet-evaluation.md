@@ -21,6 +21,10 @@ Keep version 4 diagnostics in `hybrid-1`. Use automatic mode with no reference a
 
 Run Fika in automatic mode and Dineen and Rooster in a separate owner-assisted directory. Use fixed priorities and the frozen pages. Keep the original reports. Rescoring the original assisted Dineen output must flag both Bay Street names attributed to Yonge Street. Check the short and long Broadview address quotes, validate all menu names against their descriptions and count any extras separately from draft matches. Never pool automatic and assisted scores.
 
+## Final Phase 11.5 reports
+
+The locked automatic and owner-assisted comparisons are in the ignored run directories `final-auto-1` and `final-assisted-1`. Each contains ten reports per strategy, the configuration manifest, a comparison JSON and per-business review files. The results in the phase document use the original draft references. The assistant's label review and session checklist are under `runs/phase115`. Resolve the flagged labels and review unmatched predictions before reporting reviewed scores. The approved implementation closeout defers remaining repeated runs and intermediate-revision comparisons.
+
 ## Capture and review
 
 1. Run `make eval-fact-sheet-snapshot`. The reader captures up to 25 pages per site using the Phase 8 pinned transport and robots rules. Existing files are kept. Preserve them before starting a new collection.
