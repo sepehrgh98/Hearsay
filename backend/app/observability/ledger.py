@@ -187,6 +187,8 @@ class Ledger:
                         record.error_kind,
                         record.created_at,
                         record.cache_hit,
+                        context.business_id,
+                        context.business_job_id,
                     )
                 )
             else:
@@ -209,8 +211,9 @@ class Ledger:
                     """
                     INSERT INTO llm_calls (
                         review_id, version, source, agent, provider, model, tier, input_tokens,
-                        output_tokens, latency_ms, cost_usd, ok, error_kind, created_at, cache_hit
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        output_tokens, latency_ms, cost_usd, ok, error_kind, created_at, cache_hit,
+                        business_id,business_job_id
+                    ) VALUES (%s,%s,%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     calls,
                 )

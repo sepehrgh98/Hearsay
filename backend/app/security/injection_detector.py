@@ -29,7 +29,8 @@ class InjectionDetector(BaseAgent[DetectorAnswer]):
     slots = ("passage",)
     output_schema = DetectorAnswer
 
-    async def detect(self, draft: str) -> tuple[list[str], list[Usage]]:
+    @staticmethod
+    def candidates(draft: str) -> list[str]:
         passages: list[str] = []
         for raw_line in draft.splitlines():
             line = raw_line.strip()
@@ -42,6 +43,10 @@ class InjectionDetector(BaseAgent[DetectorAnswer]):
                 passages.append(excerpt)
                 if len(passages) == 3:
                     break
+        return passages
+
+    async def detect(self, draft: str) -> tuple[list[str], list[Usage]]:
+        passages = self.candidates(draft)
         warnings: list[str] = []
         usage: list[Usage] = []
         for excerpt in passages:

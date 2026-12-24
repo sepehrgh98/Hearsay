@@ -1,0 +1,148 @@
+{
+  "location": "",
+  "facts": [
+    {
+      "category": "basics",
+      "name": "name",
+      "value": "Harbord Bakery",
+      "url": "https://www.harbordbakery.ca/",
+      "sentences": [
+        18
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "address",
+      "value": "115 Harbord st, Toronto, ON, Canada",
+      "url": "https://www.harbordbakery.ca/",
+      "sentences": [
+        31
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "phone",
+      "value": "4169225767",
+      "url": "https://www.harbordbakery.ca/",
+      "sentences": [
+        32
+      ]
+    },
+    {
+      "category": "services",
+      "name": "delivery",
+      "value": true,
+      "url": "https://www.harbordbakery.ca/",
+      "sentences": [
+        11
+      ]
+    },
+    {
+      "category": "about",
+      "name": "year opened",
+      "value": "1929",
+      "url": "https://www.harbordbakery.ca/",
+      "sentences": [
+        18
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "monday",
+      "value": [
+        {
+          "open": "07:00",
+          "close": "18:00"
+        }
+      ],
+      "url": "https://www.harbordbakery.ca/contact.html",
+      "sentences": [
+        13
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "tuesday",
+      "value": [
+        {
+          "open": "07:00",
+          "close": "18:00"
+        }
+      ],
+      "url": "https://www.harbordbakery.ca/contact.html",
+      "sentences": [
+        13
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "wednesday",
+      "value": [
+        {
+          "open": "07:00",
+          "close": "18:00"
+        }
+      ],
+      "url": "https://www.harbordbakery.ca/contact.html",
+      "sentences": [
+        13
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "thursday",
+      "value": [
+        {
+          "open": "07:00",
+          "close": "18:00"
+        }
+      ],
+      "url": "https://www.harbordbakery.ca/contact.html",
+      "sentences": [
+        13
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "friday",
+      "value": [
+        {
+          "open": "07:00",
+          "close": "18:00"
+        }
+      ],
+      "url": "https://www.harbordbakery.ca/contact.html",
+      "sentences": [
+        13
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "saturday",
+      "value": [
+        {
+          "open": "07:00",
+          "close": "17:00"
+        }
+      ],
+      "url": "https://www.harbordbakery.ca/contact.html",
+      "sentences": [
+        14
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "sunday",
+      "value": [
+        {
+          "open": "08:00",
+          "close": "16:00"
+        }
+      ],
+      "url": "https://www.harbordbakery.ca/contact.html",
+      "sentences": [
+        15
+      ]
+    }
+  ]
+}

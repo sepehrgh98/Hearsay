@@ -1,0 +1,12 @@
+{
+ "richmond": ["restaurant","https://richmondstation.ca/"],
+ "edulis": ["restaurant","https://www.edulisrestaurant.com/"],
+ "antler": ["restaurant","https://www.antlerkitchenbar.com/"],
+ "union": ["restaurant","https://union72.ca/"],
+ "blackbird": ["bakery","https://blackbirdbakingco.com/"],
+ "emmer": ["bakery","https://www.emmertoronto.ca/"],
+ "harbord": ["bakery","https://www.harbordbakery.ca/"],
+ "fika": ["cafe","https://www.fika.ca/"],
+ "dineen": ["cafe","https://dineencoffee.com/"],
+ "rooster": ["cafe","https://roostercoffeehouse.com/"]
+}

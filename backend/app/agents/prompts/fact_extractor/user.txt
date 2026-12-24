@@ -1,0 +1,2 @@
+Read each line in order. Include every explicit schedule, even on address or menu pages. Copy the entire schedule line, including the day.
+{page}

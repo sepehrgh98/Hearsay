@@ -1,6 +1,7 @@
 "use client";
 
-import { BookOpen, FileText, Gauge, Inbox, LayoutDashboard, LogIn, Plus, Settings, Shield, Zap } from "lucide-react";
+import { BookOpen, FileText, Gauge, Inbox, LayoutDashboard, LogIn, Plus, Settings, Shield, Store, Menu, Zap } from "lucide-react";
+import { Dialog, DialogTitle, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -16,6 +17,7 @@ const MAIN = [
   { href: "/reviews", label: "All reviews", icon: FileText, match: (p: string) => p === "/reviews" || /^\/reviews\/(?!new)/.test(p) },
   { href: "/quick-check", label: "Quick check", icon: Zap, match: (p: string) => p.startsWith("/quick-check") },
   { href: "/library", label: "Library", icon: BookOpen, match: (p: string) => p.startsWith("/library") },
+  { href: "/business", label: "Business", icon: Store, match: (p: string) => p === "/business" },
   { href: "/dashboard", label: "Dashboard", icon: Gauge, match: (p: string) => p.startsWith("/dashboard") },
 ];
 
@@ -26,8 +28,9 @@ export function Sidebar() {
   const waiting = useWaitingCount(pathname);
   const session = useAdminSession(pathname);
 
-  return (
-    <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col gap-0.5 border-r border-border bg-sidebar px-3 py-4">
+  const [open, setOpen] = useState(false);
+  const navigation = (
+    <aside className="flex h-dvh overflow-y-auto w-56 shrink-0 flex-col gap-0.5 border-r border-border bg-sidebar px-3 py-4">
       <Link href="/" className="mb-5 flex items-center gap-2.5 px-2 pt-1 text-[15px] font-semibold">
         <span aria-hidden className="grid size-[26px] place-items-center rounded-[7px] bg-brand font-serif text-sm font-bold text-brand-foreground">E</span>
         EditoralFlow
@@ -89,6 +92,18 @@ export function Sidebar() {
       </div>
     </aside>
   );
+  return <>
+    <div className="sticky top-0 hidden h-screen md:block">{navigation}</div>
+    <div className="border-b bg-sidebar p-3 md:hidden">
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger className="flex items-center gap-2 font-semibold"><Menu size={18} /> EditoralFlow</DialogTrigger>
+        <DialogContent aria-describedby={undefined} className="left-0 top-0 w-fit translate-x-0 translate-y-0 rounded-none p-0">
+          <DialogTitle className="sr-only">Navigation</DialogTitle>
+          <div onClick={event => { if ((event.target as Element).closest("a")) setOpen(false); }}>{navigation}</div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  </>;
 }
 
 function NavLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {

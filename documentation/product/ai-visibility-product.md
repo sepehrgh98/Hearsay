@@ -199,12 +199,12 @@ Replaces the planned Phase 10 (Measure) and Phase 11 (Write-up).
 
 Public deployment, already prepared in Phase 7, comes back with Phase 15 or 16.
 
-## 10. Decisions to record
+## 10. Product decisions
 
 | ADR | Decision |
 | --- | --- |
-| 0054 | EditoralFlow becomes an AI visibility and accuracy product; the fact-check engine is kept and pointed at business facts |
-| 0055 | The owner-confirmed fact sheet is the source of truth for checks and fixes |
+| [0054](../decisions/0054-hearsay.md) | EditoralFlow becomes an AI visibility and accuracy product; the fact-check engine is kept and pointed at business facts |
+| [0055](../decisions/0055-confirmed-sheet.md) | The owner-confirmed fact sheet is the source of truth for checks and fixes |
 | 0056 | Assistants are queried through official APIs with web search, several runs per question, reported as rates |
 | 0057 | Fixes use only fact-sheet facts and are published only after owner approval |
 

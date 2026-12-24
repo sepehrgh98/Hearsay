@@ -12,6 +12,15 @@ from psycopg.rows import class_row
 from psycopg.types.json import Jsonb
 
 type AuditAction = Literal[
+    "business.created",
+    "business.deleted",
+    "fact.added",
+    "fact.edited",
+    "fact.removed",
+    "disagreement.resolved",
+    "sheet.confirmed",
+    "suggestion.accepted",
+    "suggestion.ignored",
     "review_created",
     "approve",
     "reject",

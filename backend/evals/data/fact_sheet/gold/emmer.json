@@ -1,0 +1,255 @@
+{
+  "location": "",
+  "facts": [
+    {
+      "category": "basics",
+      "name": "address",
+      "value": "161 Harbord St., Toronto ON M5S 1H1",
+      "url": "https://www.emmertoronto.ca/",
+      "sentences": [
+        29
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "email",
+      "value": "info@emmertoronto.ca",
+      "url": "https://www.emmertoronto.ca/",
+      "sentences": [
+        35
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "email",
+      "value": "howard@emmertoronto.ca",
+      "url": "https://www.emmertoronto.ca/",
+      "sentences": [
+        32
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "wednesday",
+      "value": [
+        {
+          "open": "09:00",
+          "close": "16:00"
+        }
+      ],
+      "url": "https://www.emmertoronto.ca/",
+      "sentences": [
+        30
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "thursday",
+      "value": [
+        {
+          "open": "09:00",
+          "close": "16:00"
+        }
+      ],
+      "url": "https://www.emmertoronto.ca/",
+      "sentences": [
+        30
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "friday",
+      "value": [
+        {
+          "open": "09:00",
+          "close": "16:00"
+        }
+      ],
+      "url": "https://www.emmertoronto.ca/",
+      "sentences": [
+        30
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "saturday",
+      "value": [
+        {
+          "open": "09:00",
+          "close": "16:00"
+        }
+      ],
+      "url": "https://www.emmertoronto.ca/",
+      "sentences": [
+        30
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "sunday",
+      "value": [
+        {
+          "open": "09:00",
+          "close": "16:00"
+        }
+      ],
+      "url": "https://www.emmertoronto.ca/",
+      "sentences": [
+        30
+      ]
+    },
+    {
+      "category": "services",
+      "name": "delivery",
+      "value": true,
+      "url": "https://www.emmertoronto.ca/pickupdelivery",
+      "sentences": [
+        23
+      ]
+    },
+    {
+      "category": "services",
+      "name": "takeout",
+      "value": true,
+      "url": "https://www.emmertoronto.ca/pickupdelivery",
+      "sentences": [
+        23
+      ]
+    },
+    {
+      "category": "services",
+      "name": "catering",
+      "value": true,
+      "url": "https://www.emmertoronto.ca/pickupdelivery",
+      "sentences": [
+        23
+      ]
+    },
+    {
+      "category": "services",
+      "name": "delivery provider",
+      "value": "UberEats",
+      "url": "https://www.emmertoronto.ca/pickupdelivery",
+      "sentences": [
+        25
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Challah",
+      "value": {
+        "amount": "15.00",
+        "currency": null
+      },
+      "url": "https://www.emmertoronto.ca/store-1",
+      "sentences": [
+        33,
+        34
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Butter Croissant",
+      "value": {
+        "amount": "4.75",
+        "currency": null
+      },
+      "url": "https://www.emmertoronto.ca/store-1",
+      "sentences": [
+        35,
+        36
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "40% Semi-Sweet Chocolate Croissant",
+      "value": {
+        "amount": "6.25",
+        "currency": null
+      },
+      "url": "https://www.emmertoronto.ca/store-1",
+      "sentences": [
+        37,
+        38
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Pistachio Olive Oil Cake",
+      "value": {
+        "amount": "65.00",
+        "currency": null
+      },
+      "url": "https://www.emmertoronto.ca/store-1",
+      "sentences": [
+        39,
+        40
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Country White Sourdough Loaf",
+      "value": {
+        "amount": "12.00",
+        "currency": null
+      },
+      "url": "https://www.emmertoronto.ca/store-1",
+      "sentences": [
+        41,
+        42
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Porridge Sourdough Loaf",
+      "value": {
+        "amount": "13.50",
+        "currency": null
+      },
+      "url": "https://www.emmertoronto.ca/store-1",
+      "sentences": [
+        43,
+        44
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Sesame Sourdough Loaf",
+      "value": {
+        "amount": "13.50",
+        "currency": null
+      },
+      "url": "https://www.emmertoronto.ca/store-1",
+      "sentences": [
+        45,
+        46
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Sourdough Focaccia",
+      "value": {
+        "amount": "9.50",
+        "currency": null
+      },
+      "url": "https://www.emmertoronto.ca/store-1",
+      "sentences": [
+        47,
+        48
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Ham and Leek Quiche",
+      "value": {
+        "amount": "90.00",
+        "currency": null
+      },
+      "url": "https://www.emmertoronto.ca/store-1",
+      "sentences": [
+        49,
+        50
+      ]
+    }
+  ]
+}

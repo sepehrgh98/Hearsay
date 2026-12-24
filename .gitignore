@@ -36,3 +36,4 @@ backend/data/
 
 # Generated evaluation runs
 /backend/evals/results/
+/backend/evals/snapshots/

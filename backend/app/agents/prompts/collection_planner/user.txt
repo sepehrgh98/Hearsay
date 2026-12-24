@@ -1,0 +1,2 @@
+Choose the next action from this collection state:
+{state}

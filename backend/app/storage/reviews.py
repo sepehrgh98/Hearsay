@@ -34,6 +34,7 @@ from app.storage.memory import MemoryStore, append_precedents, append_signal, ba
 
 _SCHEMA_PATHS = (
     Path(__file__).with_name("review_schema.sql"),
+    Path(__file__).with_name("business_schema.sql"),
     Path(__file__).resolve().parents[1] / "connectors" / "connectors_schema.sql",
 )
 # Serialize schema initialization across app instances on the same database.

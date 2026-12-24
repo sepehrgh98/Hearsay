@@ -59,3 +59,14 @@ eval:
 
 eval-compare:
 	$(MAKE) -C backend eval-compare
+
+.PHONY: eval-fact-sheet-snapshot eval-fact-sheet eval-fact-sheet-compare
+MODE ?= deterministic
+eval-fact-sheet-snapshot:
+	cd backend && uv run python -m evals.runners.fact_sheet snapshot $(ARGS)
+
+eval-fact-sheet:
+	cd backend && uv run python -m evals.runners.fact_sheet $(MODE) $(ARGS)
+
+eval-fact-sheet-compare:
+	cd backend && uv run python -m evals.runners.fact_sheet compare $(ARGS)

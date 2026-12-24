@@ -1,0 +1,217 @@
+{
+  "location": "479 Broadview Avenue",
+  "facts": [
+    {
+      "category": "basics",
+      "name": "name",
+      "value": "Rooster Coffeehouse",
+      "url": "https://roostercoffeehouse.com/",
+      "sentences": [
+        110
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "address",
+      "value": "479 Broadview Ave",
+      "url": "https://roostercoffeehouse.com/",
+      "sentences": [
+        91
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "phone",
+      "value": "6475304779",
+      "url": "https://roostercoffeehouse.com/",
+      "sentences": [
+        102
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "email",
+      "value": "hello@roostercoffeehouse.com",
+      "url": "https://roostercoffeehouse.com/",
+      "sentences": [
+        101
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "monday",
+      "value": [
+        {
+          "open": "07:00",
+          "close": "20:00"
+        }
+      ],
+      "url": "https://roostercoffeehouse.com/",
+      "sentences": [
+        92
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "tuesday",
+      "value": [
+        {
+          "open": "07:00",
+          "close": "20:00"
+        }
+      ],
+      "url": "https://roostercoffeehouse.com/",
+      "sentences": [
+        92
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "wednesday",
+      "value": [
+        {
+          "open": "07:00",
+          "close": "20:00"
+        }
+      ],
+      "url": "https://roostercoffeehouse.com/",
+      "sentences": [
+        92
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "thursday",
+      "value": [
+        {
+          "open": "07:00",
+          "close": "20:00"
+        }
+      ],
+      "url": "https://roostercoffeehouse.com/",
+      "sentences": [
+        92
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "friday",
+      "value": [
+        {
+          "open": "07:00",
+          "close": "20:00"
+        }
+      ],
+      "url": "https://roostercoffeehouse.com/",
+      "sentences": [
+        92
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "saturday",
+      "value": [
+        {
+          "open": "07:00",
+          "close": "20:00"
+        }
+      ],
+      "url": "https://roostercoffeehouse.com/",
+      "sentences": [
+        92
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "sunday",
+      "value": [
+        {
+          "open": "07:00",
+          "close": "20:00"
+        }
+      ],
+      "url": "https://roostercoffeehouse.com/",
+      "sentences": [
+        92
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "House Blend",
+      "value": {
+        "amount": "19.50",
+        "currency": null
+      },
+      "url": "https://roostercoffeehouse.com/",
+      "sentences": [
+        78,
+        79
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Atomic Rooster Blend",
+      "value": {
+        "amount": "19.50",
+        "currency": null
+      },
+      "url": "https://roostercoffeehouse.com/",
+      "sentences": [
+        80,
+        81
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Bold Beaver Blend",
+      "value": {
+        "amount": "19.50",
+        "currency": null
+      },
+      "url": "https://roostercoffeehouse.com/",
+      "sentences": [
+        82,
+        83
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Burnout Blend",
+      "value": {
+        "amount": "19.50",
+        "currency": null
+      },
+      "url": "https://roostercoffeehouse.com/",
+      "sentences": [
+        84,
+        85
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Feature Coffee",
+      "value": {
+        "amount": "22.00",
+        "currency": null
+      },
+      "url": "https://roostercoffeehouse.com/",
+      "sentences": [
+        86,
+        87
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Sleep Tight Decaf Blend",
+      "value": {
+        "amount": "20.50",
+        "currency": null
+      },
+      "url": "https://roostercoffeehouse.com/",
+      "sentences": [
+        88,
+        89
+      ]
+    }
+  ]
+}

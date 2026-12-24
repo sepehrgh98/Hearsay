@@ -1,0 +1,14 @@
+{
+  "location": "",
+  "facts": [
+    {
+      "category": "basics",
+      "name": "name",
+      "value": "Blackbird Baking Co.",
+      "url": "https://blackbirdbakingco.com/",
+      "sentences": [
+        "title"
+      ]
+    }
+  ]
+}

@@ -7,7 +7,60 @@ updated: 2026-12-17
 
 # Current state
 
-The code implements the EditoralFlow engine. No [Hearsay](../product/ai-visibility-product.md) features have been built yet.
+The code implements the EditoralFlow engine. [Hearsay](../product/ai-visibility-product.md) has a business collection worker, versioned fact-sheet API and Business screen. The [collection benchmark](../fact-sheet-evaluation.md) has provisional results. Human review and the quality gate are outstanding.
+
+## Business storage
+
+`app/storage/reviews.py` loads `business_schema.sql` under the existing schema lock.
+`app/storage/businesses.py` creates, lists and deletes businesses for one verified editor or the local user (NULL). Its sheet query reads sources, draft facts and the latest numbered confirmation through the same owner filter. Deleting a business cascades to all three child tables.
+
+Source IDs become Document IDs. Sentence positions start at zero in Python. Draft citations are text arrays and confirmed facts are separate JSON snapshots. BusinessStore.save_source appends a new snapshot only for the owner, leaving confirmations untouched. `tests/integration/test_businesses.py` checks isolation, snapshot reads and deletion in Postgres.
+
+## Website reader
+
+In `backend/app/business/`, open `Reader(start)` as an async context manager. Iterate `crawl()` for fixed priorities or call `read_page` with a pending URL. Each session permits 25 page attempts. The caller saves each returned Source through BusinessStore. The business worker saves sources before extraction.
+
+- `fetch.py` uses the Phase 8 pinned transport for HTTP and HTTPS on the original hostname and default ports. It checks redirects, consults robots.txt per scheme, waits at least one second, limits each request to 10 seconds and accepts up to 2 MB. Crawl delays over a minute stop collection. Servers must honour identity encoding.
+- `html.py` extracts links, removes hidden elements and preserves table rows. `pdf.py` runs pypdf in a timed subprocess with a memory cap on Linux. No browser rendering or OCR.
+- `models.py` extends Document with source metadata and a SHA-256 fingerprint of numbered text. `sentences.py` handles page text and pastes. Phase 7 candidate screening adds warnings without model calls. Model boundaries belong to extraction.
+- `backend/tests/business/bakery/` contains only invented pages. The tests use mocked requests and a real PDF parser.
+
+## Business fact extraction
+
+`app/business/extractor.py` accepts one Source and an ObservedClient. Phase 7 candidate screening and additional command patterns exclude suspect sentences while retaining original indices. The fast agent in `app/agents/fact_extractor.py` uses BaseAgent’s untrusted tags and structured output. Ledger records use source `business` or preserve `eval`. The schema upgrades existing source constraints on initialization.
+
+`evidence.py` checks each referenced sentence, including product and price adjacency, schedule text and explicit negatives. `normalize.py` expands schedules by weekday, treats an empty interval list as closed and preserves overnight ranges. Unqualified dollars have no currency code. Phone digits retain an explicit international prefix. Unsupported formats are dropped. Rejection counts distinguish malformed items, invalid citations, instruction passages and unsupported values.
+
+`catalog.py` and `coverage.py` track missing fields by business type. Confirmed data is untouched. The extractor returns proposals that passed checks in memory. The worker merges the results and stores the draft or suggestions. See `tests/business/test_extractor.py` for examples.
+
+## Business API and worker
+
+`app/api/businesses.py` serves `/businesses` using the connector owner check. Demo requests require an editor. Local requests require trusted loopback access. Every child lookup uses an owner-checked business. Draft changes require the current `revision` query parameter from GET `/{bid}/facts`. A stale revision returns 409. Paths below are relative to `/businesses/{bid}`.
+
+| Endpoint | Use |
+| --- | --- |
+| POST and GET `/reads`, GET `/reads/{job_id}` | Queue agentic (default) or deterministic collection and poll progress, warnings, missing facts and rejection counts |
+| POST and GET `/sources`, GET `/sources/{sid}` | Queue pasted text or retrieve numbered evidence |
+| GET and POST `/facts`, PATCH and DELETE `/facts/{fid}` | Read the draft, coverage and disagreements, add a fact, replace it or remove it |
+| POST `/disagreements/{key}/resolve` | Select a fact with the `fact_id` query parameter or submit a replacement owner fact for that group |
+| POST `/confirm`, GET `/versions`, GET `/versions/{number}` | Freeze a nonempty, resolved draft and retrieve confirmation history |
+| GET `/suggestions`, POST `/suggestions/{sid}/accept` or `/ignore` | Review pending suggestions. Acceptance changes the draft only |
+
+`app/worker/__main__.py` runs one collection loop alongside the review worker. `storage/business_jobs.py` claims jobs with session locks and checkpoints pending links, current source, validated facts, budgets and progress. `workflows/business_collection.py` uses LangGraph to route reads, extraction and planning. The planner receives up to 50 discovered paths and link labels inside the Phase 7 boundary. Only numeric IDs map back to real links. Two invalid decisions switch the job to fixed priorities. Business calls use Ollama and the ledger records business and job IDs.
+
+`business/merge.py` groups normalized facts, unions citations and separates comparable values from independent phones, providers and menu sizes. `business/decisions.py` gives owner entries a numbered Owner source. `storage/business_facts.py` locks the parent row, audits changes, detects conflicts, snapshots confirmed drafts and compares later reads with the latest frozen version. Missing facts trigger warnings. The worker never removes them.
+
+Tests in `tests/business/test_collection.py` and `tests/integration/test_business_collection.py` cover limits, planner choices, interrupted reads, ownership, conflicting options, rereads, stale revisions and immutable versions.
+
+## Business screen
+
+`frontend/src/app/(app)/business/page.tsx` lists the owner's businesses and starts a read after creation. It restores the selected ID from session storage, checks the latest job and polls every two seconds while active. The browser uses the existing credentialed API helper through `frontend/src/lib/businesses-api.ts`. The API provides draft revision, changed flag, confirmation time and lightweight source summaries. The display name comes from the current editor session or local settings.
+
+In `frontend/src/components/business/`, `forms.tsx` handles onboarding, category-specific inputs, confirmation and pastes. `sheet.tsx` shows missing fields, disagreements and suggestions above or alongside grouped facts. A custom resolution replaces the competing rows and records the owner choice atomically. `sources.tsx` shows page activity, warnings and numbered snapshots with cited lines highlighted. History reuses the grouped rows without edit actions. The shared sidebar becomes a navigation drawer below the desktop breakpoint.
+
+## Fact sheet benchmark
+
+`backend/evals/benchmarks/fact_sheet/snapshot.py` captures a bounded graph with the same reader and safety policy. `review.py` renders local reference evidence. `backend/evals/runners/fact_sheet.py` runs the production collection graph on local snapshots, preserving planner choices and deadlines. It uses isolated Postgres schemas, the call ledger and local Ollama. `score.py` independently checks evidence, matches normalized facts one-to-one and reports missed reference fields by cause. See the [evaluation guide](../fact-sheet-evaluation.md) for commands and limitations.
 
 ## The system at a glance
 
@@ -430,7 +483,7 @@ The frontend uses `http://localhost:8000` by default and accepts `NEXT_PUBLIC_AP
 | `.github/workflows/ci.yml` | GitHub Actions: on every push and pull request, ruff, pyright and pytest for the backend. On PRs targeting `main`, a separate job runs the default BM25 + MiniLM mode on a fixed 50-claim sample, caches the MiniLM weights and checks the sample baseline. A manual run checks all 300 claims |
 | `.pre-commit-config.yaml` | ruff check and format on changed backend files at each commit |
 | `backend/tests/live/test_live.py` | Live tests against the model in settings; marker `live`, skipped unless `make test-live` |
-| `frontend/src/app/(app)/layout.tsx`, `frontend/src/components/app-shell/sidebar.tsx` | Phase 6.5 app shell: sidebar with New review, Inbox (waiting count), All reviews, Quick check, Library and Settings |
+| `frontend/src/app/(app)/layout.tsx`, `frontend/src/components/app-shell/sidebar.tsx` | Phase 6.5 app shell: sidebar with New review, Inbox (waiting count), All reviews, Quick check, Library, Business, Dashboard and Settings |
 | `frontend/src/app/(app)/settings/` | Settings: editor name (stored in the browser by `src/lib/editor-name.ts` and pre-filled in decisions), theme, and the Developer section: Evaluation and Integrations (MCP server status, tools, setup; connected apps in `connected-apps.tsx` and their tool lists in `connector-tools.tsx`) |
 | `frontend/src/components/ui/`, `src/app/globals.css` | Phase 6.5 design system: shadcn/ui components and light and dark colour tokens (ADR 0033); preview at `/dev/ui` |
 | `frontend/src/components/review/`, `src/lib/findings.ts`, `src/lib/title.ts` | Review page article view with in-text highlights, version menu and version comparison; Issues panel, decision bar, assistant chat (`assistant-chat.tsx`) and history timeline (`history-timeline.tsx`); finding collection and text location; title and headline derivation matching the backend rule |

@@ -1,0 +1,125 @@
+{
+  "location": "",
+  "facts": [
+    {
+      "category": "basics",
+      "name": "name",
+      "value": "Antler Kitchen Bar",
+      "url": "https://www.antlerkitchenbar.com/",
+      "sentences": [
+        "title"
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "address",
+      "value": "1454 Dundas St W",
+      "url": "https://www.antlerkitchenbar.com/",
+      "sentences": [
+        5
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "phone",
+      "value": "6473458300",
+      "url": "https://www.antlerkitchenbar.com/",
+      "sentences": [
+        7
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "monday",
+      "value": [],
+      "url": "https://www.antlerkitchenbar.com/",
+      "sentences": [
+        8
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "tuesday",
+      "value": [
+        {
+          "open": "17:00",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://www.antlerkitchenbar.com/",
+      "sentences": [
+        9
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "wednesday",
+      "value": [
+        {
+          "open": "17:00",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://www.antlerkitchenbar.com/",
+      "sentences": [
+        9
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "thursday",
+      "value": [
+        {
+          "open": "17:00",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://www.antlerkitchenbar.com/",
+      "sentences": [
+        9
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "friday",
+      "value": [
+        {
+          "open": "17:00",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://www.antlerkitchenbar.com/",
+      "sentences": [
+        9
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "saturday",
+      "value": [
+        {
+          "open": "15:00",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://www.antlerkitchenbar.com/",
+      "sentences": [
+        10
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "sunday",
+      "value": [
+        {
+          "open": "15:00",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://www.antlerkitchenbar.com/",
+      "sentences": [
+        10
+      ]
+    }
+  ]
+}

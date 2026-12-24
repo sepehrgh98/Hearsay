@@ -13,6 +13,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 
 | File | Answers | Status |
 | --- | --- | --- |
+| [fact-sheet-evaluation.md](fact-sheet-evaluation.md) | Capture public pages, review references and score offline replays. | guide |
 | [mcp-client-setup.md](mcp-client-setup.md) | How do I connect Claude Code or Claude Desktop, check a cited verdict, connect GitHub, or run the Phase 8 fixture? | guide |
 | [Project README](../README.md) | What will Hearsay do, what works today, and how do I run the EditoralFlow engine and inspect its benchmarks? | current |
 | [product/vision.md](product/vision.md) | Who will Hearsay serve, and what principles guide the EditoralFlow engine? | agreed |
@@ -85,6 +86,15 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0051](decisions/0051-overrides-are-precedents-shown-as-hints.md) | Verdict overrides are precedents shown as hints | accepted |
 | [0052](decisions/0052-assistant-memory.md) | Editor-confirmed preferences in assistant chat | accepted |
 | [0053](decisions/0053-memory-controls.md) | Separate review choices from editor memory | accepted |
+| [0054](decisions/0054-hearsay.md) | Reuse the fact-check engine for Hearsay | accepted |
+| [0055](decisions/0055-confirmed-sheet.md) | Use the latest owner-confirmed fact sheet | accepted |
+| [0058](decisions/0058-sentence-evidence.md) | Check website facts against numbered sentences | accepted |
+| [0059](decisions/0059-website-reader.md) | Limit website reads to the owner’s site | accepted |
+| [0060](decisions/0060-adaptive-collection.md) | Bound adaptive page selection and keep a deterministic baseline | accepted |
+| [0061](decisions/0061-fact-validation.md) | Validate proposals before counting coverage | accepted |
+| [0062](decisions/0062-collection-recovery.md) | Recover reading jobs and protect owner edits and confirmations | accepted |
+| [0063](decisions/0063-business-screen.md) | Review the business fact sheet in the existing app | accepted |
+| [0064](decisions/0064-frozen-collection-eval.md) | Compare collection strategies on frozen website graphs | accepted |
 
 ### Phases
 
@@ -104,7 +114,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 8 Connectors | [phase-8-connectors.md](phases/phase-8-connectors.md) | merged (PR #20); eval and live Notion and GitHub checks in the Outcome |
 | 9 Editor memory | [phase-9-editor-memory.md](phases/phase-9-editor-memory.md) | merged (PR #21). Outcome covers scores and limitations |
 | 10 Hearsay README and product design | [phase-10-hearsay-readme.md](phases/phase-10-hearsay-readme.md) | done on `phase-10` ([README](../README.md) and [brand assets](images/brand/)) |
-| 11 Business fact sheet | [phase-11-business-fact-sheet.md](phases/phase-11-business-fact-sheet.md) | agreed 2026-12-17, next |
+| 11 Business fact sheet | [phase-11-business-fact-sheet.md](phases/phase-11-business-fact-sheet.md) | in progress, storage, [reader](architecture/current-state.md#website-reader), [extraction](architecture/current-state.md#business-fact-extraction) [business API and worker](architecture/current-state.md#business-api-and-worker) and [Business screen](architecture/current-state.md#business-screen) complete. Provisional evaluation, quality gate open |
 
 ## Status values
 

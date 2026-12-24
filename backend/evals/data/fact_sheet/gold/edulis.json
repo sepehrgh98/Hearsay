@@ -1,0 +1,50 @@
+{
+  "location": "",
+  "facts": [
+    {
+      "category": "basics",
+      "name": "name",
+      "value": "Edulis",
+      "url": "https://www.edulisrestaurant.com/",
+      "sentences": [
+        12
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "address",
+      "value": "169 Niagara Street, Toronto, Ontario",
+      "url": "https://www.edulisrestaurant.com/",
+      "sentences": [
+        47
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "phone",
+      "value": "4167034222",
+      "url": "https://www.edulisrestaurant.com/",
+      "sentences": [
+        45
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "email",
+      "value": "info@edulisrestaurant.com",
+      "url": "https://www.edulisrestaurant.com/",
+      "sentences": [
+        46
+      ]
+    },
+    {
+      "category": "services",
+      "name": "reservations",
+      "value": true,
+      "url": "https://www.edulisrestaurant.com/",
+      "sentences": [
+        8
+      ]
+    }
+  ]
+}

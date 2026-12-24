@@ -1,0 +1,157 @@
+{
+  "location": "140 Yonge Street",
+  "facts": [
+    {
+      "category": "basics",
+      "name": "name",
+      "value": "Dineen Coffee Company",
+      "url": "https://dineencoffee.com/",
+      "sentences": [
+        27
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "phone",
+      "value": "4169000949",
+      "url": "https://dineencoffee.com/store.php",
+      "sentences": [
+        23
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "address",
+      "value": "140 Yonge Street",
+      "url": "https://dineencoffee.com/store.php",
+      "sentences": [
+        17
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "email",
+      "value": "info@dineencoffee.com",
+      "url": "https://dineencoffee.com/store.php",
+      "sentences": [
+        24
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "monday",
+      "value": [
+        {
+          "open": "07:30",
+          "close": "16:00"
+        }
+      ],
+      "url": "https://dineencoffee.com/store.php",
+      "sentences": [
+        20
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "tuesday",
+      "value": [
+        {
+          "open": "07:30",
+          "close": "16:00"
+        }
+      ],
+      "url": "https://dineencoffee.com/store.php",
+      "sentences": [
+        20
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "wednesday",
+      "value": [
+        {
+          "open": "07:30",
+          "close": "16:00"
+        }
+      ],
+      "url": "https://dineencoffee.com/store.php",
+      "sentences": [
+        20
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "thursday",
+      "value": [
+        {
+          "open": "07:30",
+          "close": "16:00"
+        }
+      ],
+      "url": "https://dineencoffee.com/store.php",
+      "sentences": [
+        20
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "friday",
+      "value": [
+        {
+          "open": "07:30",
+          "close": "16:00"
+        }
+      ],
+      "url": "https://dineencoffee.com/store.php",
+      "sentences": [
+        20
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "saturday",
+      "value": [
+        {
+          "open": "08:30",
+          "close": "16:30"
+        }
+      ],
+      "url": "https://dineencoffee.com/store.php",
+      "sentences": [
+        21
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "sunday",
+      "value": [
+        {
+          "open": "08:30",
+          "close": "16:30"
+        }
+      ],
+      "url": "https://dineencoffee.com/store.php",
+      "sentences": [
+        21
+      ]
+    },
+    {
+      "category": "about",
+      "name": "year opened",
+      "value": "2013",
+      "url": "https://dineencoffee.com/about.php",
+      "sentences": [
+        14
+      ]
+    },
+    {
+      "category": "services",
+      "name": "catering",
+      "value": true,
+      "url": "https://dineencoffee.com/catering.php",
+      "sentences": [
+        17
+      ]
+    }
+  ]
+}

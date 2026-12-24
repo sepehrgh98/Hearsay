@@ -7,11 +7,13 @@ from dataclasses import dataclass, replace
 from typing import Literal, TypedDict, Unpack
 from uuid import UUID
 
-type CallSource = Literal["review", "assistant", "quick_check", "mcp", "eval"]
+type CallSource = Literal["review", "assistant", "quick_check", "mcp", "eval", "business"]
 
 
 class CallFields(TypedDict, total=False):
     source: CallSource | None
+    business_id: UUID | None
+    business_job_id: UUID | None
     review_id: UUID | None
     version: int | None
     agent: str | None
@@ -23,6 +25,8 @@ class CallContext:
     review_id: UUID | None = None
     version: int | None = None
     agent: str | None = None
+    business_id: UUID | None = None
+    business_job_id: UUID | None = None
 
 
 _EMPTY_CONTEXT = CallContext()

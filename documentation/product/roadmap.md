@@ -143,7 +143,7 @@ EditoralFlow becomes **Hearsay**, a product that shows a business what AI assist
 
 - **Goal:** turn a business's website and menu into a fact sheet with sources that the owner confirms.
 - **Design:** [phases/phase-11-business-fact-sheet.md](../phases/phase-11-business-fact-sheet.md) (agreed 2026-12-17).
-- **Status:** next.
+- **Status:** implemented on `phase-11`. [Provisional benchmark](../phases/phase-11-business-fact-sheet.md#outcome) missed the quality targets. Human review and restaurant sign-off pending.
 
 ## Phase 12: AI answer scanner
 

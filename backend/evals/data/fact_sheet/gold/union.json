@@ -1,0 +1,207 @@
+{
+  "location": "",
+  "facts": [
+    {
+      "category": "basics",
+      "name": "name",
+      "value": "Union",
+      "url": "https://union72.ca/",
+      "sentences": [
+        17
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "phone",
+      "value": "4168500093",
+      "url": "https://union72.ca/",
+      "sentences": [
+        1
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "address",
+      "value": "72 Ossington Ave, Toronto ON",
+      "url": "https://union72.ca/",
+      "sentences": [
+        2
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "email",
+      "value": "info@union72.ca",
+      "url": "https://union72.ca/",
+      "sentences": [
+        48
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "email",
+      "value": "events@union72.ca",
+      "url": "https://union72.ca/",
+      "sentences": [
+        15
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "monday",
+      "value": [
+        {
+          "open": "11:30",
+          "close": "15:00"
+        },
+        {
+          "open": "17:00",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://union72.ca/",
+      "sentences": [
+        11,
+        12
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "tuesday",
+      "value": [
+        {
+          "open": "11:30",
+          "close": "15:00"
+        },
+        {
+          "open": "17:00",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://union72.ca/",
+      "sentences": [
+        11,
+        12
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "wednesday",
+      "value": [
+        {
+          "open": "11:30",
+          "close": "15:00"
+        },
+        {
+          "open": "17:00",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://union72.ca/",
+      "sentences": [
+        11,
+        12
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "thursday",
+      "value": [
+        {
+          "open": "11:30",
+          "close": "15:00"
+        },
+        {
+          "open": "17:00",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://union72.ca/",
+      "sentences": [
+        11,
+        12
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "friday",
+      "value": [
+        {
+          "open": "11:30",
+          "close": "15:00"
+        },
+        {
+          "open": "17:00",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://union72.ca/",
+      "sentences": [
+        11,
+        12
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "saturday",
+      "value": [
+        {
+          "open": "10:00",
+          "close": "15:00"
+        },
+        {
+          "open": "17:00",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://union72.ca/",
+      "sentences": [
+        11,
+        13
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "sunday",
+      "value": [
+        {
+          "open": "10:00",
+          "close": "15:00"
+        },
+        {
+          "open": "17:00",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://union72.ca/",
+      "sentences": [
+        11,
+        13
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Celeriac & Parsnip Soup",
+      "value": {
+        "amount": "12.00",
+        "currency": null
+      },
+      "url": "https://union72.ca/menus-2/",
+      "sentences": [
+        21
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Mimosa",
+      "value": {
+        "amount": "14.00",
+        "currency": null
+      },
+      "url": "https://union72.ca/menus-2/",
+      "sentences": [
+        16
+      ]
+    }
+  ]
+}

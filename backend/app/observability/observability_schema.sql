@@ -40,3 +40,25 @@ ALTER TABLE step_timings ADD COLUMN IF NOT EXISTS cache_hit boolean;
 CREATE INDEX IF NOT EXISTS step_timings_review_version_idx ON step_timings (review_id, version)
     WHERE review_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS step_timings_created_at_idx ON step_timings (created_at);
+
+-- Upgrade existing ledgers once, under the schema initialization lock.
+DO $$
+DECLARE
+    target text;
+BEGIN
+    FOREACH target IN ARRAY ARRAY['llm_calls', 'step_timings'] LOOP
+        IF EXISTS (SELECT FROM pg_constraint WHERE conrelid = target::regclass
+                   AND conname = target || '_source_check'
+                   AND pg_get_constraintdef(oid) NOT LIKE '%business%') THEN
+            EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I', target, target || '_source_check');
+            EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I CHECK
+                (source IN (''review'', ''assistant'', ''quick_check'', ''mcp'', ''eval'', ''business''))',
+                target, target || '_source_check');
+        END IF;
+    END LOOP;
+END $$;
+
+ALTER TABLE llm_calls ADD COLUMN IF NOT EXISTS business_id uuid,
+    ADD COLUMN IF NOT EXISTS business_job_id uuid;
+CREATE INDEX IF NOT EXISTS llm_calls_business_job ON llm_calls (business_id,business_job_id)
+    WHERE business_id IS NOT NULL;

@@ -1,0 +1,191 @@
+{
+  "location": "",
+  "facts": [
+    {
+      "category": "basics",
+      "name": "name",
+      "value": "Richmond Station",
+      "url": "https://richmondstation.ca/",
+      "sentences": [
+        71
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "address",
+      "value": "1 Richmond St W",
+      "url": "https://richmondstation.ca/",
+      "sentences": [
+        72
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "phone",
+      "value": "6477481444",
+      "url": "https://richmondstation.ca/",
+      "sentences": [
+        24
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "monday",
+      "value": [
+        {
+          "open": "11:30",
+          "close": "14:30"
+        },
+        {
+          "open": "16:30",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://richmondstation.ca/",
+      "sentences": [
+        27,
+        29
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "tuesday",
+      "value": [
+        {
+          "open": "11:30",
+          "close": "14:30"
+        },
+        {
+          "open": "16:30",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://richmondstation.ca/",
+      "sentences": [
+        27,
+        29
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "wednesday",
+      "value": [
+        {
+          "open": "11:30",
+          "close": "14:30"
+        },
+        {
+          "open": "16:30",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://richmondstation.ca/",
+      "sentences": [
+        27,
+        29
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "thursday",
+      "value": [
+        {
+          "open": "11:30",
+          "close": "14:30"
+        },
+        {
+          "open": "16:30",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://richmondstation.ca/",
+      "sentences": [
+        27,
+        29
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "friday",
+      "value": [
+        {
+          "open": "11:30",
+          "close": "14:30"
+        },
+        {
+          "open": "16:30",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://richmondstation.ca/",
+      "sentences": [
+        27,
+        29
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "saturday",
+      "value": [
+        {
+          "open": "16:30",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://richmondstation.ca/",
+      "sentences": [
+        29
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "sunday",
+      "value": [
+        {
+          "open": "16:30",
+          "close": "22:00"
+        }
+      ],
+      "url": "https://richmondstation.ca/",
+      "sentences": [
+        29
+      ]
+    },
+    {
+      "category": "services",
+      "name": "reservations",
+      "value": true,
+      "url": "https://richmondstation.ca/reservations/",
+      "sentences": [
+        36
+      ]
+    },
+    {
+      "category": "services",
+      "name": "catering",
+      "value": true,
+      "url": "https://richmondstation.ca/",
+      "sentences": [
+        32
+      ]
+    },
+    {
+      "category": "dietary",
+      "name": "vegan",
+      "value": true,
+      "url": "https://richmondstation.ca/menu/",
+      "sentences": [
+        34
+      ]
+    },
+    {
+      "category": "dietary",
+      "name": "vegetarian",
+      "value": true,
+      "url": "https://richmondstation.ca/menu/",
+      "sentences": [
+        34
+      ]
+    }
+  ]
+}

@@ -1,0 +1,157 @@
+{
+  "location": "",
+  "facts": [
+    {
+      "category": "basics",
+      "name": "name",
+      "value": "Fika Cafe",
+      "url": "https://www.fika.ca/",
+      "sentences": [
+        4
+      ]
+    },
+    {
+      "category": "about",
+      "name": "year opened",
+      "value": "2013",
+      "url": "https://www.fika.ca/",
+      "sentences": [
+        22
+      ]
+    },
+    {
+      "category": "basics",
+      "name": "address",
+      "value": "28 Kensington Avenue, Toronto, M5T 2J9, Canada",
+      "url": "https://www.fika.ca/",
+      "sentences": [
+        44
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "monday",
+      "value": [
+        {
+          "open": "10:30",
+          "close": "17:00"
+        }
+      ],
+      "url": "https://www.fika.ca/",
+      "sentences": [
+        40
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "tuesday",
+      "value": [
+        {
+          "open": "10:30",
+          "close": "17:00"
+        }
+      ],
+      "url": "https://www.fika.ca/",
+      "sentences": [
+        40
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "wednesday",
+      "value": [
+        {
+          "open": "10:30",
+          "close": "17:00"
+        }
+      ],
+      "url": "https://www.fika.ca/",
+      "sentences": [
+        40
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "thursday",
+      "value": [
+        {
+          "open": "10:30",
+          "close": "17:00"
+        }
+      ],
+      "url": "https://www.fika.ca/",
+      "sentences": [
+        40
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "friday",
+      "value": [
+        {
+          "open": "10:00",
+          "close": "17:00"
+        }
+      ],
+      "url": "https://www.fika.ca/",
+      "sentences": [
+        41
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "saturday",
+      "value": [
+        {
+          "open": "10:00",
+          "close": "18:00"
+        }
+      ],
+      "url": "https://www.fika.ca/",
+      "sentences": [
+        42
+      ]
+    },
+    {
+      "category": "hours",
+      "name": "sunday",
+      "value": [
+        {
+          "open": "10:30",
+          "close": "17:00"
+        }
+      ],
+      "url": "https://www.fika.ca/",
+      "sentences": [
+        43
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Breakfast Egg Sandwich",
+      "value": "Breakfast Egg Sandwich",
+      "url": "https://www.fika.ca/cafe-menu",
+      "sentences": [
+        29
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Smoked Salmon Open Face Sandwich",
+      "value": "Smoked Salmon Open Face Sandwich",
+      "url": "https://www.fika.ca/cafe-menu",
+      "sentences": [
+        30
+      ]
+    },
+    {
+      "category": "menu",
+      "name": "Iced Pineapple Americano",
+      "value": "Iced Pineapple Americano",
+      "url": "https://www.fika.ca/cafe-menu",
+      "sentences": [
+        25
+      ]
+    }
+  ]
+}
