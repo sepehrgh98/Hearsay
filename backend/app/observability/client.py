@@ -1,5 +1,6 @@
 """Observe logical model calls while preserving existing usage listeners."""
 
+from asyncio import CancelledError
 from collections.abc import AsyncIterator, Awaitable, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -16,6 +17,7 @@ from app.observability.ledger import CallRecord, Ledger, capture_timings
 
 class ObservedClient(LLMClient):
     def __init__(self, client: LLMClient, ledger: Ledger, settings: Settings) -> None:
+        self.context_window = settings.ollama_num_ctx
         self._client = client
         self._ledger = ledger
         self._provider = settings.llm_provider
@@ -60,7 +62,7 @@ class ObservedClient(LLMClient):
         token = usage_listener.set(listen)
         try:
             result = await request
-        except Exception as exc:
+        except (Exception, CancelledError) as exc:
             record(type(exc).__name__)
             raise
         else:

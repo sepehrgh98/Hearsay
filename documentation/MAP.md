@@ -2,7 +2,7 @@
 title: Documentation map
 summary: Start here. Index of all EditoralFlow documentation for humans and AI agents, plus the rules for keeping it current.
 status: current
-updated: 2026-12-17
+updated: 2026-12-23
 ---
 
 # Documentation map
@@ -95,6 +95,14 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0062](decisions/0062-collection-recovery.md) | Recover reading jobs and protect owner edits and confirmations | accepted |
 | [0063](decisions/0063-business-screen.md) | Review the business fact sheet in the existing app | accepted |
 | [0064](decisions/0064-frozen-collection-eval.md) | Compare collection strategies on frozen website graphs | accepted |
+| [0065](decisions/0065-fact-sheet-diagnostics.md) | Isolate benchmark runs and measure extraction losses | accepted |
+| [0066](decisions/0066-partial-reads.md) | Keep verified work after an incomplete read | accepted |
+| [0067](decisions/0067-bounded-extraction.md) | Bound business extraction requests and resume by section | accepted |
+| [0068](decisions/0068-grouped-evidence.md) | Verify item and price evidence together and preserve legacy citations | accepted |
+| [0069](decisions/0069-location-isolation.md) | Keep each business sheet scoped to one location | accepted |
+| [0070](decisions/0070-hybrid-business-extraction.md) | Keep verified rule results when model extraction fails | accepted |
+| [0071](decisions/0071-branch-headings.md) | Bind names to the next address and combine compatible address evidence | accepted |
+| [0072](decisions/0072-fact-sheet-strategy.md) | Recommend fixed collection pending reviewed release evidence | accepted |
 
 ### Phases
 
@@ -114,7 +122,8 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 8 Connectors | [phase-8-connectors.md](phases/phase-8-connectors.md) | merged (PR #20); eval and live Notion and GitHub checks in the Outcome |
 | 9 Editor memory | [phase-9-editor-memory.md](phases/phase-9-editor-memory.md) | merged (PR #21). Outcome covers scores and limitations |
 | 10 Hearsay README and product design | [phase-10-hearsay-readme.md](phases/phase-10-hearsay-readme.md) | done on `phase-10` ([README](../README.md) and [brand assets](images/brand/)) |
-| 11 Business fact sheet | [phase-11-business-fact-sheet.md](phases/phase-11-business-fact-sheet.md) | in progress, storage, [reader](architecture/current-state.md#website-reader), [extraction](architecture/current-state.md#business-fact-extraction) [business API and worker](architecture/current-state.md#business-api-and-worker) and [Business screen](architecture/current-state.md#business-screen) complete. Provisional evaluation, quality gate open |
+| 11 Business fact sheet | [phase-11-business-fact-sheet.md](phases/phase-11-business-fact-sheet.md) | Merged (PR #25). Fact sheet implementation complete, quality gate remains open. See Phase 11.5 for reliability follow-up. |
+| 11.5 Extraction reliability | [Design](phases/phase-11.5-extraction-reliability.md) | Implementation complete for merge review. ADR 0072 records the fixed strategy recommendation and deferred validation. Quality and release gates remain open. |
 
 ## Status values
 

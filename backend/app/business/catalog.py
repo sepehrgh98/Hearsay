@@ -18,6 +18,7 @@ SERVICES = (
     "wheelchair access",
     "reservations",
     "takeout",
+    "pickup",
     "catering",
     "wi-fi",
 )

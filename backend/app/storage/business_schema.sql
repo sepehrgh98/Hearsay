@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS business_facts (
     changed_at timestamptz NOT NULL DEFAULT now(),
     changed_by text NOT NULL
 );
+ALTER TABLE business_facts ADD COLUMN IF NOT EXISTS evidence_groups jsonb
+    CHECK (evidence_groups IS NULL OR jsonb_typeof(evidence_groups) = 'array');
 CREATE INDEX IF NOT EXISTS business_facts_business_idx ON business_facts (business_id);
 
 CREATE TABLE IF NOT EXISTS fact_sheet_versions (
@@ -79,3 +81,8 @@ CREATE TABLE IF NOT EXISTS business_suggestions (
     resolved_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS suggestions_business ON business_suggestions(business_id,status);
+
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS selected_location jsonb;
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS location_choices jsonb NOT NULL DEFAULT '[]';
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS location_revision bigint NOT NULL DEFAULT 0;
+ALTER TABLE businesses ADD COLUMN IF NOT EXISTS multiple_locations boolean NOT NULL DEFAULT false;

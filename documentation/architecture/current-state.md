@@ -2,7 +2,7 @@
 title: Current state
 summary: What the code does today, file by file, and its known weaknesses. Update after every phase.
 status: current
-updated: 2026-12-17
+updated: 2026-12-23
 ---
 
 # Current state
@@ -14,7 +14,7 @@ The code implements the EditoralFlow engine. [Hearsay](../product/ai-visibility-
 `app/storage/reviews.py` loads `business_schema.sql` under the existing schema lock.
 `app/storage/businesses.py` creates, lists and deletes businesses for one verified editor or the local user (NULL). Its sheet query reads sources, draft facts and the latest numbered confirmation through the same owner filter. Deleting a business cascades to all three child tables.
 
-Source IDs become Document IDs. Sentence positions start at zero in Python. Draft citations are text arrays and confirmed facts are separate JSON snapshots. BusinessStore.save_source appends a new snapshot only for the owner, leaving confirmations untouched. `tests/integration/test_businesses.py` checks isolation, snapshot reads and deletion in Postgres.
+Source IDs become Document IDs. Sentence positions start at zero in Python. Draft citations are text arrays with optional JSONB evidence groups. Confirmed facts are separate JSON snapshots. BusinessStore.save_source appends a new snapshot only for the owner, leaving confirmations untouched. `tests/integration/test_businesses.py` checks isolation, snapshot reads and deletion in Postgres.
 
 ## Website reader
 
@@ -31,6 +31,8 @@ In `backend/app/business/`, open `Reader(start)` as an async context manager. It
 
 `evidence.py` checks each referenced sentence, including product and price adjacency, schedule text and explicit negatives. `normalize.py` expands schedules by weekday, treats an empty interval list as closed and preserves overnight ranges. Unqualified dollars have no currency code. Phone digits retain an explicit international prefix. Unsupported formats are dropped. Rejection counts distinguish malformed items, invalid citations, instruction passages and unsupported values.
 
+[Grouped evidence](../decisions/0068-grouped-evidence.md) supports one-line proofs and adjacent item and price pairs. Prompt version 2 supplies the roles. Code supplies the source ID and checks every pair independently. The API retains flat citations and includes `evidence_groups` when present. The source panel highlights the item and price together. Older facts keep their single-line links. The job detail endpoint separates rejected groups from rejected proposals. Availability claims must preserve scope and negation.
+
 `catalog.py` and `coverage.py` track missing fields by business type. Confirmed data is untouched. The extractor returns proposals that passed checks in memory. The worker merges the results and stores the draft or suggestions. See `tests/business/test_extractor.py` for examples.
 
 ## Business API and worker
@@ -46,21 +48,49 @@ In `backend/app/business/`, open `Reader(start)` as an async context manager. It
 | POST `/confirm`, GET `/versions`, GET `/versions/{number}` | Freeze a nonempty, resolved draft and retrieve confirmation history |
 | GET `/suggestions`, POST `/suggestions/{sid}/accept` or `/ignore` | Review pending suggestions. Acceptance changes the draft only |
 
-`app/worker/__main__.py` runs one collection loop alongside the review worker. `storage/business_jobs.py` claims jobs with session locks and checkpoints pending links, current source, validated facts, budgets and progress. `workflows/business_collection.py` uses LangGraph to route reads, extraction and planning. The planner receives up to 50 discovered paths and link labels inside the Phase 7 boundary. Only numeric IDs map back to real links. Two invalid decisions switch the job to fixed priorities. Business calls use Ollama and the ledger records business and job IDs.
+`app/worker/__main__.py` runs one collection loop alongside the review worker. `storage/business_jobs.py` claims jobs with session locks and checkpoints pending links, current source, validated facts, budgets and progress. `workflows/business_collection.py` uses LangGraph to route reads, extraction and planning. The planner receives up to 50 discovered paths and link labels inside the Phase 7 boundary. Only numeric IDs map back to real links. Two invalid decisions or a transient planner failure switch the job to fixed priorities. Business calls use Ollama and the ledger records business and job IDs.
 
-`business/merge.py` groups normalized facts, unions citations and separates comparable values from independent phones, providers and menu sizes. `business/decisions.py` gives owner entries a numbered Owner source. `storage/business_facts.py` locks the parent row, audits changes, detects conflicts, snapshots confirmed drafts and compares later reads with the latest frozen version. Missing facts trigger warnings. The worker never removes them.
+`business/merge.py` groups normalized facts, unions citations and separates comparable values from independent phones, providers and menu sizes. `business/decisions.py` gives owner entries a numbered Owner source. `storage/business_facts.py` locks the parent row, audits changes, detects conflicts, snapshots confirmed drafts and compares later reads with the latest frozen version. Complete website reads can warn about missing facts. The worker never removes them.
+
+[Partial reads](../decisions/0066-partial-reads.md) retain earlier suggestions and merge equivalent evidence. The read endpoints return nullable `complete` and `skipped` counts by reason. A completed job with `complete=false` has usable results and incomplete coverage. A failed job publishes nothing. Publication checks the revision from queue time and runs once under the owner lock. The versioned JSON checkpoint also tracks the reserved model call. Recovery skips interrupted extractions and retains the original deadline.
+
+[Section extraction](../decisions/0067-bounded-extraction.md) uses `business/sections.py` to plan up to four sequential requests per page. It preserves source IDs, rejects citations outside the request or confined to overlap, and saves each result before the next call. A restart skips only the interrupted section when a plan is available. The worker counts progress and stagnation once per page. The read API includes successful section counts in `sections_done`, lines left beyond the page allowance in `omitted_lines` and reason counts in `skipped`. A section timeout counts a section, an oversized line counts a line and the section limit counts affected pages.
 
 Tests in `tests/business/test_collection.py` and `tests/integration/test_business_collection.py` cover limits, planner choices, interrupted reads, ownership, conflicting options, rereads, stale revisions and immutable versions.
 
+### Website titles and contact details
+
+The HTML reader appends a short page title as a numbered line when the body does not already contain it. Existing body indices stay fixed. The same instruction filter and section limits apply. An appended title can support only a business name matching the complete first segment before a spaced separator. The title must belong to a homepage to supply a name.
+
+### Hybrid extraction
+
+[ADR 0070](../decisions/0070-hybrid-business-extraction.md) describes the rule pass in `business/rules.py`. It runs over planned sections before the first model request. The worker records the rule results with the reservation, deduplicates identical proofs, then checks model proposals through the same evidence and branch filters. Version 4 of the extractor prompt emphasizes contextual facts. If all entries are malformed, Ollama gets one format repair attempt. A partial read retains verified facts. Eligible complementary meal intervals keep their individual citations.
+
+A matching “About” heading can identify the business name at the start of a descriptive homepage title. Schedules accept abbreviated weekdays and a dash before the time range. Unpriced menu names may appear before an ingredient description within five lines of a food or drinks heading in the same section. Skip ambiguous options and retain the original line as evidence.
+
+### Collection strategy evaluation
+
+The final automatic comparison matched 76 of 120 draft facts in both modes. With explicit owner branch selection both modes matched 94. Fixed priorities used fewer calls in both scenarios. ADR 0072 recommends fixed collection as the candidate default. The currently implemented API default is agentic pending reviewed release evidence. The quality gate remains open.
+
+### Location isolation
+
+[ADR 0071](../decisions/0071-branch-headings.md) covers branch names immediately before an address. The worker checks that address before looking backward. It accepts Canadian postal codes followed by Canada and combines compatible address variants after filtering for location. The shorter quote retains the evidence from both forms.
+
+[ADR 0069](../decisions/0069-location-isolation.md) describes `business/locations.py`. The worker keeps evidence by source and address before merging. Version 4 checkpoints retain candidates, the chosen target, its revision and provisional groups. On a multi-location site the planner and publisher exclude uncertain and other-branch evidence. Location-aware groups include a `location` citation. The read endpoints expose proof counts by classification.
+
+The owner-scoped facts endpoint includes `location_choices`, `selected_location`, `multiple_locations`, `confirmed_address` and `location_revision`. Send a candidate ID in `{"candidate_id":"…"}` to `PUT /businesses/{bid}/location?revision=…` using the current draft revision. The transaction verifies the original source, invalidates old reader suggestions, records `business.location_selected` and increments the revisions. A stale edit returns 409. Unknown or inaccessible candidates return 404. A fresh read uses the new scope.
+
 ## Business screen
 
-`frontend/src/app/(app)/business/page.tsx` lists the owner's businesses and starts a read after creation. It restores the selected ID from session storage, checks the latest job and polls every two seconds while active. The browser uses the existing credentialed API helper through `frontend/src/lib/businesses-api.ts`. The API provides draft revision, changed flag, confirmation time and lightweight source summaries. The display name comes from the current editor session or local settings.
+`frontend/src/app/(app)/business/page.tsx` lists the owner's businesses and starts a read after creation. It restores the selected ID from session storage, checks the latest job and polls every two seconds while active. The browser uses the existing credentialed API helper through `frontend/src/lib/businesses-api.ts`. The location picker links each choice to its exact source line. The evidence panel highlights location, item and price together. The screen offers a new read and a link to sources when pages were skipped. It distinguishes an empty result from failure or a concurrent edit. The API provides draft revision, changed flag, confirmation time and lightweight source summaries. The display name comes from the current editor session or local settings.
 
 In `frontend/src/components/business/`, `forms.tsx` handles onboarding, category-specific inputs, confirmation and pastes. `sheet.tsx` shows missing fields, disagreements and suggestions above or alongside grouped facts. A custom resolution replaces the competing rows and records the owner choice atomically. `sources.tsx` shows page activity, warnings and numbered snapshots with cited lines highlighted. History reuses the grouped rows without edit actions. The shared sidebar becomes a navigation drawer below the desktop breakpoint.
 
 ## Fact sheet benchmark
 
 `backend/evals/benchmarks/fact_sheet/snapshot.py` captures a bounded graph with the same reader and safety policy. `review.py` renders local reference evidence. `backend/evals/runners/fact_sheet.py` runs the production collection graph on local snapshots, preserving planner choices and deadlines. It uses isolated Postgres schemas, the call ledger and local Ollama. `score.py` independently checks evidence, matches normalized facts one-to-one and reports missed reference fields by cause. See the [evaluation guide](../fact-sheet-evaluation.md) for commands and limitations.
+
+Replay keeps named experiments under the ignored results directory. The [diagnostics module](../../backend/evals/benchmarks/fact_sheet/diagnostics.py) records model and prompt versions, provider attempts and extraction counts. The live worker uses the same extraction decisions without enabling replay diagnostics. See [ADR 0065](../decisions/0065-fact-sheet-diagnostics.md).
 
 ## The system at a glance
 

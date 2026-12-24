@@ -5,6 +5,7 @@ from decimal import Decimal
 
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 DAY_NAMES = {alias: i for i, day in enumerate(DAYS) for alias in (day, day[:3])}
+DAY_NAMES.update(tues=1, weds=2, thur=3, thurs=3)
 DAY = "(?:" + "|".join(DAY_NAMES) + ")"
 TIME = r"(?:[01]?\d|2[0-3])(?::[0-5]\d)?\s*(?:am|pm)?"
 PRICE = re.compile(
@@ -27,6 +28,18 @@ def price(value: str) -> dict[str, str | None]:
     return {"amount": format(Decimal(amount), ".2f"), "currency": currency}
 
 
+def quoted_price(line: str, value: str) -> dict[str, str | None]:
+    """Parse a complete price line without inferring a currency or accepting a range."""
+    if line != value:
+        raise ValueError("price_mismatch")
+    if not PRICE.fullmatch(line):
+        raise ValueError("ambiguous_pair")
+    try:
+        return price(line)
+    except ValueError:
+        raise ValueError("price_mismatch") from None
+
+
 def clock(value: str) -> str:
     value = value.strip()
     suffix = value[-2:] if value.endswith(("am", "pm")) else ""
@@ -43,7 +56,13 @@ def clock(value: str) -> str:
 
 def hours(line: str) -> dict[str, list[dict[str, str]]]:
     line = re.sub(r"([ap])\.m\.?", r"\1m", line.lower().strip()).replace("–", "-").replace("—", "-")
-    match = re.fullmatch(rf"({DAY})(?:\s*(-|to|and|&)\s*({DAY}))?\s*:?\s+(.+)", line.rstrip("."))
+    if re.match(r"^dinner\s*-\s*nightly from ", line):
+        line = re.sub(r"(\d{1,2}(?::\d{2})?)\s*-\s*(\d{1,2}(?::\d{2})?pm)$", r"\1pm-\2", line)
+    line = re.sub(r"^(?:lunch|brunch|dinner)\s*-\s*", "", line)
+    line = re.sub(r"^nightly from ", "mon-sun ", line)
+    line = re.sub(r"^weekdays:\s*", "mon-fri ", line)
+    line = re.sub(r"^weekends:\s*", "sat-sun ", line)
+    match = re.fullmatch(rf"({DAY})(?:\s*(-|to|and|&)\s*({DAY}))?\s*[:-]?\s+(.+)", line.rstrip("."))
     if not match:
         raise ValueError
     first, join, last, periods = match.groups()

@@ -5,7 +5,7 @@ import { CheckCircle2, RefreshCw, Plus, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BusinessForm, PasteForm } from "@/components/business/forms";
-import { Progress, SourceList, SourcesProvider } from "@/components/business/sources";
+import { LocationPicker, Progress, SourceList, SourcesProvider } from "@/components/business/sources";
 import { Rows, SheetView } from "@/components/business/sheet";
 import {
   get,
@@ -121,6 +121,7 @@ function Workspace({ business, actor }: { business: Business; actor: string }) {
         body,
         method,
       );
+      if (path === "/location") toast.success("Location saved. Read the website again.");
       if (path === "/confirm") toast.success("Fact sheet confirmed.");
     } catch (e) {
       if (e instanceof Error && "status" in e && (e.status === 409 || e.status === 404)) {
@@ -165,6 +166,7 @@ function Workspace({ business, actor }: { business: Business; actor: string }) {
           </Button>
         )}
       </div>
+      <LocationPicker key={sheet.revision} sheet={sheet} change={change} />
       {reading ? (
         <Progress job={job} />
       ) : (
@@ -191,11 +193,34 @@ function Workspace({ business, actor }: { business: Business; actor: string }) {
           )}
           {job?.status === "failed" && (
             <div role="alert" className="mb-4 rounded-lg bg-review-bg p-3 text-review">
-              We couldn’t finish this read. Try again or{" "}
+              {job.stop_reason === "business_changed"
+                ? "Business changed. Read again or "
+                : "We couldn’t finish this read. Try again or "}
               <button onClick={() => setPaste(true)} className="underline">
                 paste text
               </button>
               .
+            </div>
+          )}
+          {job?.status === "completed" && job.complete && !job.facts_found && (
+            <p role="status" className="mb-4 text-muted-foreground">No facts found on this read.</p>
+          )}
+          {job?.status === "completed" && job.complete === false && (
+            <div role="status" className="mb-4 rounded-lg bg-review-bg p-3 text-review">
+              <p className="font-medium">Some content was skipped</p>
+              <p>
+                {job.facts_found} {job.facts_found === 1 ? "fact" : "facts"} found.
+                {" "}Your confirmed facts are unchanged.
+              </p>
+              {Object.entries(job.skipped ?? {}).map(([reason, count]) => (
+                <p key={reason}>{skipLabels[reason] ?? "Skipped"} · {count}</p>
+              ))}
+              {!!job.location_counts?.uncertain && <p>Unclear location · {job.location_counts.uncertain}</p>}
+              {!!job.omitted_lines && <p>Lines beyond the page limit · {job.omitted_lines}</p>}
+              {job.stop_reason?.endsWith("_limit") && <p>Read limit reached.</p>}
+              <button type="button" className="underline" onClick={() => select("Sources")}>
+                View sources
+              </button>
             </div>
           )}
           {!!job?.missing?.length && (
@@ -235,6 +260,19 @@ function Workspace({ business, actor }: { business: Business; actor: string }) {
     </SourcesProvider>
   );
 }
+
+const skipLabels: Record<string, string> = {
+  location_unresolved: "Location needs review",
+  oversized: "Lines too long to read",
+  section_limit: "Pages over the section limit",
+  call_limit: "Sections beyond the call limit",
+  timeout: "Timed out",
+  unreadable: "Couldn’t read",
+  interrupted: "Interrupted",
+  invalid_response: "Invalid response",
+  unavailable: "Model unavailable",
+  blocked: "No safe text",
+};
 
 export default function BusinessPage() {
   const [list, setList] = useState<Business[]>(),

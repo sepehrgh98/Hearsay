@@ -1,2 +1,2 @@
-Read each line in order. Include every explicit schedule, even on address or menu pages. Copy the entire schedule line, including the day.
+Focus on explicit services, dietary statements, business details and menu items needing context. Simple contact lines and schedules are checked separately. Include clear facts the simple checks may miss. Copy complete schedule lines and use only the numbered evidence.
 {page}

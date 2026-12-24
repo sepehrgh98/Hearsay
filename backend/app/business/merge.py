@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 
 from pydantic import Field
 
-from app.business.models import Fact
+from app.business.models import Fact, LineProof
 
 
 class DraftFact(Fact):
@@ -41,13 +41,23 @@ def identity(fact: Fact) -> tuple[str, str]:
     return group(fact), canonical(json.dumps(value, sort_keys=True, ensure_ascii=False))
 
 
+def union_evidence(current: Fact, other: Fact) -> None:
+    if current.evidence_groups or other.evidence_groups:
+        proofs = [
+            group
+            for fact in (current, other)
+            for group in (fact.evidence_groups or [LineProof(line=ref) for ref in fact.citations])
+        ]
+        current.evidence_groups = list(dict.fromkeys(proofs))
+    current.citations = list(dict.fromkeys(current.citations + other.citations))
+
+
 def merge(facts: Iterable[Fact]) -> list[Fact]:
     unique: dict[tuple[str, str], Fact] = {}
     for fact in facts:
         key = identity(fact)
         if key in unique:
-            current = unique[key]
-            current.citations = list(dict.fromkeys(current.citations + fact.citations))
+            union_evidence(unique[key], fact)
         else:
             unique[key] = fact.model_copy(deep=True)
     return list(unique.values())

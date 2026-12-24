@@ -6,7 +6,8 @@ from uuid import UUID
 from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 
-from app.business.merge import DraftFact, conflicts, group, identity, merge
+from app.business.locations import Address, Candidate, Locations, address
+from app.business.merge import DraftFact, conflicts, group, identity, merge, union_evidence
 from app.business.models import Fact, Source
 from app.security.audit import AuditAction, append_event
 
@@ -114,14 +115,109 @@ class Sheet:
         await append_event(self.conn, action, details={"business_id": str(self.bid), **details})
         return {"revision": await self.bump()}
 
+    def confirmed_addresses(self) -> list[str]:
+        return [
+            f["display_value"]
+            for f in (self.latest or {}).get("facts", [])
+            if f["category"] == "basics" and f["name"] == "address"
+        ]
+
+    def location_target(self) -> Address | None:
+        selected = self.business["selected_location"]
+        if selected:
+            return Candidate.model_validate(selected).key
+        confirmed = self.confirmed_addresses()
+        return address(confirmed[0]) if len(confirmed) == 1 else None
+
+    def location_state(self) -> Locations:
+        return Locations(
+            target=self.location_target(),
+            revision=self.business["location_revision"],
+            multiple=self.business["multiple_locations"] or len(self.confirmed_addresses()) > 1,
+        )
+
+    async def retire_branch_work(self) -> None:
+        await self.supersede()
+        if not self.latest:
+            # Keep manual additions and edits. The source and job retain the read history.
+            await self.conn.execute(
+                """UPDATE business_facts SET status='removed',changed_at=now(),
+                changed_by='location' WHERE business_id=%s
+                AND status='found' AND changed_by='reader'""",
+                (self.bid,),
+            )
+            self.facts = {
+                k: f
+                for k, f in self.facts.items()
+                if f.origin != "found" or f.changed_by != "reader"
+            }
+
+    async def record_locations(self, scope: Locations, partial: bool) -> None:
+        if scope.multiple and not self.business["multiple_locations"]:
+            await self.retire_branch_work()
+        choices = {c.key: c for c in scope.choices}
+        if partial:
+            for raw in self.business["location_choices"]:
+                old = Candidate.model_validate(raw)
+                choices.setdefault(old.key, old)
+        await self.conn.execute(
+            """UPDATE businesses SET location_choices=%s,
+            multiple_locations=%s WHERE id=%s""",
+            (
+                Jsonb([c.model_dump() for c in list(choices.values())[:100]]),
+                scope.multiple,
+                self.bid,
+            ),
+        )
+
+    async def select_location(self, cid: UUID) -> dict[str, int]:
+        raw = next((c for c in self.business["location_choices"] if c["id"] == str(cid)), None)
+        if not raw:
+            raise Missing
+        choice = Candidate.model_validate(raw)
+        sid, idx = choice.citation[1:-1].split(":")
+        source = await self.one(
+            """SELECT to_jsonb(s) FROM business_sources s
+            WHERE business_id=%s AND id=%s AND read_status='ok'""",
+            UUID(sid),
+        )
+        if not 0 <= int(idx) < len(source["sentences"]):
+            raise Missing
+        line = source["sentences"][int(idx)]
+        if choice.label != line or address(line) != choice.key:
+            raise Stale("Address changed. Read again.")
+        if any(
+            not choice.key.city
+            and choice.key.matches(Candidate.model_validate(c).key)
+            and c["key"]["city"]
+            for c in self.business["location_choices"]
+        ):
+            raise Stale("Choose an address with a city.")
+        target = self.location_target()
+        if self.latest and (
+            (target and not target.matches(choice.key))
+            or (self.confirmed_addresses() and not target)
+        ):
+            raise Stale("Create a separate business for a different location.")
+        if self.business["selected_location"] == raw:
+            return {"revision": self.revision}
+        await self.retire_branch_work()
+        await self.conn.execute(
+            """UPDATE businesses SET selected_location=%s,
+            location_revision=location_revision+1,multiple_locations=true WHERE id=%s""",
+            (Jsonb(raw), self.bid),
+        )
+        return await self.audit("business.location_selected", candidate_id=str(cid))
+
     async def put(self, f: DraftFact) -> None:
         await self.conn.execute(
             """
             INSERT INTO business_facts AS old
-                (id,business_id,category,name,display_value,standard_value,citations,status,changed_by)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                (id,business_id,category,name,display_value,standard_value,citations,status,changed_by,evidence_groups)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
             ON CONFLICT(id) DO UPDATE SET category=excluded.category,name=excluded.name,
                 display_value=excluded.display_value,standard_value=excluded.standard_value,
+                evidence_groups=excluded.evidence_groups,
                 citations=excluded.citations,status=excluded.status,changed_by=excluded.changed_by,
                 changed_at=now() WHERE old.business_id=excluded.business_id
         """,
@@ -135,6 +231,7 @@ class Sheet:
                 f.citations,
                 f.origin,
                 f.changed_by,
+                Jsonb([g.model_dump() for g in f.evidence_groups]) if f.evidence_groups else None,
             ),
         )
         self.facts[f.id] = f
@@ -157,6 +254,13 @@ class Sheet:
         return await self.audit("disagreement.resolved", fact_id=str(chosen), group=key)
 
     async def confirm(self) -> dict[str, int]:
+        target = self.location_target()
+        if target:
+            for fact in self.facts.values():
+                if fact.category == "basics" and fact.name == "address":
+                    key = address(fact.display_value)
+                    if not key or not target.matches(key):
+                        raise Stale("Create a separate business for a different location.")
         if not self.facts or conflicts(self.facts.values()):
             raise Stale("Add facts and resolve disagreements first.")
         current = [f.model_dump(mode="json") for f in merge(self.facts.values())]
@@ -213,7 +317,9 @@ class Sheet:
             "suggestion.accepted" if accept else "suggestion.ignored", suggestion_id=str(sid)
         )
 
-    async def publish(self, job: UUID, incoming: list[Fact], pasted: bool) -> list[str]:
+    async def publish(
+        self, job: UUID, incoming: list[Fact], pasted: bool, *, partial: bool = False
+    ) -> list[str]:
         """Never mutate confirmed data. Compare new evidence with the frozen baseline."""
         baseline = (
             [DraftFact.model_validate(item) for item in self.latest["facts"]]
@@ -223,15 +329,45 @@ class Sheet:
         existing = {identity(f): f for f in baseline}
         known = {group(f): f for f in baseline}
         missing = set(known)
-        if self.latest and not pasted:
+        pending = {}
+        ignored = set()
+        if self.latest and not pasted and not partial:
             await self.supersede()
+        elif partial and self.latest:
+            for row in await self.children(
+                """SELECT to_jsonb(s) FROM business_suggestions s
+                WHERE business_id=%s AND base_version=%s
+                AND status IN ('pending','ignored','accepted')""",
+                self.version,
+            ):
+                proposal = Fact.model_validate(row["suggested_fact"])
+                if row["status"] == "pending":
+                    pending[identity(proposal)] = (row["id"], proposal)
+                else:
+                    ignored.add(identity(proposal))
+            ignored.update(identity(f) for f in self.facts.values())
+        if partial:
+            for row in await self.children("""SELECT to_jsonb(f) FROM business_facts f
+                WHERE business_id=%s AND status='removed' AND changed_by!='location'"""):
+                ignored.add(identity(Fact.model_validate({**row, "status": "found"})))
         for fact in merge(incoming):
             key = group(fact)
             missing.discard(key)
+            if identity(fact) in ignored:
+                continue
+            if previous := pending.get(identity(fact)):
+                sid, proposal = previous
+                updated = merge([proposal, fact])[0]
+                await self.conn.execute(
+                    """UPDATE business_suggestions SET suggested_fact=%s
+                    WHERE business_id=%s AND id=%s AND status='pending'""",
+                    (Jsonb(updated.model_dump(mode="json")), self.bid, sid),
+                )
+                continue
             old = existing.get(identity(fact))
             if old:
                 if not self.latest:
-                    old.citations = list(dict.fromkeys(old.citations + fact.citations))
+                    union_evidence(old, fact)
                     await self.put(old)
                 continue
             if not self.latest:
@@ -250,4 +386,8 @@ class Sheet:
                 ),
             )
         await self.bump()
-        return sorted(known[k].name for k in missing) if self.latest and not pasted else []
+        return (
+            sorted(known[k].name for k in missing)
+            if self.latest and not pasted and not partial
+            else []
+        )
