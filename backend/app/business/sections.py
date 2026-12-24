@@ -20,7 +20,8 @@ OUTPUT_TOKENS = 1024
 TEMPLATE_ALLOWANCE = 512
 
 _HEADING = re.compile(
-    r"(?:breakfast|lunch|dinner|drinks|desserts?|pastries|hours|locations?|contact|"
+    r"(?:food|breakfast|lunch|dinner|(?:hot |iced )?(?:signature )?drinks|"
+    r"desserts?|pastries|hours|locations?|contact|"
     r"menu|starters|mains|sides):?|(?:location|branch): .{1,100}|page \d+(?: of \d+)?",
     re.I,
 )

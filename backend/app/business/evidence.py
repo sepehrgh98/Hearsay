@@ -96,7 +96,43 @@ def title_name(source: Source) -> str:
     if source.address and urlsplit(source.address).path.strip("/"):
         return ""
     first = re.split(r"\s+[|–—-]\s+", " ".join(source.title.split()), maxsplit=1)[0]
+    for line in source.sentences:
+        about = re.fullmatch(r"About (.{2,100})", line, re.I)
+        if (
+            about
+            and not suspicious(line)
+            and first.casefold().startswith(about[1].casefold() + " ")
+        ):
+            return first[: len(about[1])]
     return re.sub(r"\s+\(\d{3}\)\s*\d{3}-\d{4}$", "", first)
+
+
+DESCRIPTION = re.compile(r"([^()\d$€£]{2,100}?)\s+\(([^()$€£\d]{10,})\)?[.]?")
+FOOD_SECTION = re.compile(
+    r"(?:food|(?:hot |iced )?(?:signature )?drinks|"
+    r"sandwiches|pastries|breakfast|lunch|dinner|menu):?",
+    re.I,
+)
+
+
+def described_item(lines: list[str], index: int, start: int) -> str | None:
+    """Only recognize an unpriced item in a short, uninterrupted menu block."""
+    match = DESCRIPTION.fullmatch(lines[index])
+    if not match or len(match[2].split()) < 3 or not re.search(r"[a-z]", match[1], re.I):
+        return None
+    if re.search(
+        r"\b(?:sizes?|choose|options?|small|medium|large|available|add|or)\b", match[2], re.I
+    ):
+        return None
+    for pos in range(index - 1, max(start - 1, index - 6), -1):
+        previous = lines[pos]
+        if suspicious(previous):
+            break
+        if FOOD_SECTION.fullmatch(previous):
+            return match[1].strip()
+        if not DESCRIPTION.fullmatch(previous) and not re.fullmatch(r"(?:[A-Z]\.){2,6}", previous):
+            break
+    return None
 
 
 def normalize(p: Proposal, line: str) -> dict[str, StandardValue]:
@@ -294,12 +330,21 @@ def validate(
                     re.I,
                 ):
                     raise ValueError("unsupported_scope")
+            if (
+                p.category == "menu"
+                and p.name == p.value
+                and p.name
+                == described_item(source.sentences, i, allowed.start if allowed is not None else 0)
+            ):
+                line = p.name
             results.append(normalize(p, line))
         if any(result != results[0] for result in results):
             raise ValueError
         if p.category == "menu" and p.name.casefold() == p.value.casefold():
             for i in ids:
-                if (
+                if not described_item(
+                    source.sentences, i, allowed.start if allowed is not None else 0
+                ) and (
                     i == 0
                     or (allowed is not None and i - 1 not in allowed)
                     or not MENU_CONTEXT.fullmatch(source.sentences[i - 1])

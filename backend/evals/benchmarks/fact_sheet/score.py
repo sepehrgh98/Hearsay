@@ -93,6 +93,10 @@ def supported(fact: Row, line: str) -> bool:
         )
     if category == "hours":
         return schedule_matches(key, value, quote)
+    if category == "basics" and key == "address":
+        street, city = street_key(raw)
+        found, town = street_key(quote)
+        return found == street and (not city or city == town)
     if not raw or not re.search(r"(?<!\w)" + re.escape(raw) + r"(?!\w)", quote):
         return False
     if category == "menu":
@@ -154,6 +158,25 @@ def menu_proof(fact: Row, lines: list[str], start: int, paired: bool) -> bool:
     ):
         return False
     if not isinstance(value, dict):
+        if not paired and name == text(str(value)) and item.startswith(name + " ("):
+            description = item[len(name) + 2 :].rstrip(").")
+            if len(description.split()) < 3 or re.search(
+                r"[\d$€£()]|\b(?:choose|or|sizes?|options?|small|medium|large|available|add)\b",
+                description,
+            ):
+                return False
+            for prior in reversed(lines[max(0, start - 5) : start]):
+                if re.fullmatch(
+                    r"(food|(?:hot |iced )?(?:signature )?drinks|"
+                    r"sandwiches|pastries|breakfast|lunch|dinner|menu):?",
+                    text(prior),
+                ):
+                    return start + 1 >= len(lines) or not re.fullmatch(
+                        r"[$€£]?\s*\d+(?:\.\d+)?", text(lines[start + 1])
+                    )
+                if "(" not in prior and not re.fullmatch(r"(?:[A-Z]\.){2,6}", prior):
+                    break
+            return False
         return bool(
             not paired
             and start > 0
@@ -271,7 +294,19 @@ def location_check(fact: Row, docs: dict[str, list[str]], target: str) -> str:
         if not ref or ref[1] != match[1]:
             return "uncertain"
         start = int(ref[2])
-        if not 0 <= i - start <= 16:
+        if fact["category"] == "basics" and fact["name"] == "name" and i + 1 < len(lines):
+            next_street, _ = street_key(lines[i + 1])
+            if re.match(
+                r"^\d+[a-z]? .+ (st|ave|rd|blvd|way|trail|dr|drive|ct|court|ln|lane)\b", next_street
+            ):
+                if start != i + 1:
+                    return "other"
+                if i + 2 < len(lines) and re.match(
+                    r"^\d+\w* .+ (st|ave|rd|blvd)\b", street_key(lines[i + 2])[0]
+                ):
+                    return "uncertain"
+        forward = fact["category"] == "basics" and fact["name"] == "name" and start == i + 1
+        if start >= len(lines) or not (forward or 0 <= i - start <= 16):
             return "uncertain"
         street, city = street_key(lines[start])
         if not re.fullmatch(

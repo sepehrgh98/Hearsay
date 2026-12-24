@@ -2,7 +2,7 @@
 title: Phase 11.5 - Reliable business fact extraction
 summary: Keep useful work when a read stalls, verify which item and location each quote describes, and repeat the Phase 11 comparison.
 status: agreed
-updated: 2026-12-18
+updated: 2026-12-23
 ---
 
 # Phase 11.5 — Reliable business fact extraction
@@ -216,7 +216,8 @@ Show the detailed design for each commit before coding. Wait for approval, run m
 | 4 | Introduce typed evidence, menu and service rules, paired quote display and independent scoring. ADR 0068. | Correct pairs accepted, swapped prices, headings, negation and invented values rejected and counted. Legacy sheets still open. | Complete |
 | 5 | Add location selection, scope-aware coverage and publication, API and screen. ADR 0069. | Late branch discovery, shared footer, mismatched unit, stale choice, owner isolation and audit tests pass. | Complete |
 | 5a | Correct directions links and title evidence. Combine bounded rules with contextual extraction, retry malformed output once and track the source of proposals. ADR 0070. | Five-site fixed replay, altered citations, duplicate evidence, timeout survival, branch selection and owner protection. | Complete. 36/44 draft matches and 38/38 citation checks. |
-| 6 | Repeat frozen comparison, document reviewed results, unresolved gaps and strategy recommendation. ADR 0071. | Reconcile ledger, scores and all gates. Record pending human decisions explicitly. | Pending. Draft reference review started. Full evaluation and owner review remain open. |
+| 5b | Correct branch headings, address variants, weekday formats and described menu items. ADR 0071. | Reproduce the two branch errors and replay Fika, Dineen and Rooster. | Complete. All three met the agreed diagnostic targets. |
+| 6 | Repeat frozen comparison, document reviewed results, unresolved gaps and strategy recommendation. ADR 0072. | Reconcile ledger, scores and all gates. Record pending human decisions explicitly. | Pending. Draft reference review started. Full evaluation and owner review remain open. |
 
 ### Five-site diagnostic · 18 December 2026
 
@@ -234,6 +235,18 @@ One automatic fixed-priority run with local qwen3:8b. Both earlier runs recovere
 Strict recall reached 81.8% and strict precision reached 94.7%, below the 95% precision gate. All 38 passed automated citation checks. Rules alone contributed 21 suggestions, both paths contributed 16 and the model alone added one alternative name. The model added no unique reference match in this run. The ledger recorded 55 local calls and no paid usage.
 
 The unmatched suggestions were a cited $53 lunch and “Union restaurant” alongside “Union”. Leave the name conflict for review. The missing draft labels were Richmond’s name, reservations, catering, vegan and vegetarian offerings, Edulis reservations and two Union menu items. Some pages exceeded section limits and one saved page was unreadable. These development sites do not test both targeted multi-branch businesses. Repeat both strategies on the full set and obtain human and owner review before closing the phase.
+
+### Branch and formatting diagnostic · 23 December 2026
+
+The independent scorer flagged both misplaced names when applied to the earlier Dineen report. The new fixed-priority runs used the same saved pages and draft labels. These are separate development checks, not a comparison of strategies.
+
+| Site | Selection | Strict matches | Supported suggestions |
+| --- | --- | ---: | ---: |
+| Fika | Automatic | 12/13 | 19/19 |
+| Dineen | Yonge Street | 10/13 | 11/11 |
+| Rooster | Broadview Avenue | 8/17 | 8/8 |
+
+Neither assisted run published wrong-branch facts. Both retained a single address. The Broadview address has two quotes. The Yonge heading “Dineen Coffee” differed from the reference company name. Fika supplied seven additional menu items and missed the opening year. These extras have citation support but no human approval. The full comparison and restaurant owner review remain open.
 
 ## 11. Rollout and rollback
 

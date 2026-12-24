@@ -4,7 +4,7 @@ import re
 from collections.abc import Iterator
 
 from app.agents.fact_extractor import Pair, Proposal
-from app.business.evidence import suspicious, title_name, validate
+from app.business.evidence import described_item, suspicious, title_name, validate
 from app.business.extractor import Extraction
 from app.business.locations import address
 from app.business.models import Source
@@ -30,7 +30,9 @@ def candidates(source: Source, i: int, start: int) -> Iterator[Proposal]:
         return
     if len(line) > 500 or not line.strip():
         return
-    if contact := CONTACT.fullmatch(line):
+    if item := described_item(lines, i, start):
+        yield Proposal(category="menu", name=item, value=item, sentence_ids=[i])
+    elif contact := CONTACT.fullmatch(line):
         value = contact["value"].strip()
         yield Proposal(
             category="basics",

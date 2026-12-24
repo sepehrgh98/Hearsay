@@ -2,7 +2,7 @@
 title: Fact sheet evaluation
 summary: How to capture websites safely, check the draft references and compare the two collection strategies locally.
 status: guide
-updated: 2026-12-18
+updated: 2026-12-23
 ---
 
 # Fact sheet evaluation
@@ -16,6 +16,10 @@ Keep the initial five automatic cases under `auto-1`. Use `correction-1` for the
 ## Hybrid extraction
 
 Keep version 4 diagnostics in `hybrid-1`. Use automatic mode with no reference address. The rule pass covers only planned evidence. Each page records rule counts and hashes of category, name and citation mapped to rules, model or both. These identify contributions before publication. Count unique published facts separately. A successful format repair counts as two attempts within one ledger call. A rule match can survive a failed model request. Check every interval against the saved evidence and review any unmatched prediction manually.
+
+## Branch and formatting diagnostic
+
+Run Fika in automatic mode and Dineen and Rooster in a separate owner-assisted directory. Use fixed priorities and the frozen pages. Keep the original reports. Rescoring the original assisted Dineen output must flag both Bay Street names attributed to Yonge Street. Check the short and long Broadview address quotes, validate all menu names against their descriptions and count any extras separately from draft matches. Never pool automatic and assisted scores.
 
 ## Capture and review
 

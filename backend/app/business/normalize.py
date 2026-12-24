@@ -5,6 +5,7 @@ from decimal import Decimal
 
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 DAY_NAMES = {alias: i for i, day in enumerate(DAYS) for alias in (day, day[:3])}
+DAY_NAMES.update(tues=1, weds=2, thur=3, thurs=3)
 DAY = "(?:" + "|".join(DAY_NAMES) + ")"
 TIME = r"(?:[01]?\d|2[0-3])(?::[0-5]\d)?\s*(?:am|pm)?"
 PRICE = re.compile(
@@ -61,7 +62,7 @@ def hours(line: str) -> dict[str, list[dict[str, str]]]:
     line = re.sub(r"^nightly from ", "mon-sun ", line)
     line = re.sub(r"^weekdays:\s*", "mon-fri ", line)
     line = re.sub(r"^weekends:\s*", "sat-sun ", line)
-    match = re.fullmatch(rf"({DAY})(?:\s*(-|to|and|&)\s*({DAY}))?\s*:?\s+(.+)", line.rstrip("."))
+    match = re.fullmatch(rf"({DAY})(?:\s*(-|to|and|&)\s*({DAY}))?\s*[:-]?\s+(.+)", line.rstrip("."))
     if not match:
         raise ValueError
     first, join, last, periods = match.groups()

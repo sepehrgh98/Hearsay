@@ -60,3 +60,43 @@ def test_prices_and_rejected_names():
                 Proposal(category="basics", name="name", value=heading, sentence_ids=[0]),
                 set(),
             )
+
+
+def test_name_starts_next_branch_and_scorer_catches_prior_anchor():
+    from evals.benchmarks.fact_sheet.score import location_check
+
+    page = paste("12 Garden Street\nFriday 9am-5pm\nThe Elm Cafe\n24 Elm Street")
+    proposal = Proposal(category="basics", name="name", value="The Elm Cafe", sentence_ids=[2])
+    entries = bind(page, validate(page, proposal, set())[0])
+    scope = Locations(target=address("12 Garden Street"), provisional=entries)
+    scope.discover(page)
+    assert scope.eligible() == []
+    scope.target = address("24 Elm Street")
+    row = scope.eligible()[0].model_dump(mode="json")
+    docs = {page.doc_id: page.sentences}
+    assert location_check(row, docs, "24 Elm Street") == "ok"
+    row["evidence_groups"][0]["location"] = row["citations"][0] = f"[{page.doc_id}:0]"
+    assert location_check(row, docs, "12 Garden Street") == "other"
+    page.sentences.append("33 Rose Avenue")
+    assert bind(page, validate(page, proposal, set())[0])[0].anchor is None
+
+
+def test_address_forms_keep_proofs_but_not_conflicting_units():
+    page, facts = collect("12 Garden Ave\n12 Garden Avenue, Toronto, M5T 2J9, Canada")
+    assert len(facts) == 1 and len(facts[0].citations) == 2
+    assert proofs_supported(facts[0].model_dump(mode="json"), {page.doc_id: page.sentences})
+    assert not collect("12 Garden Ave, Unit 2\n12 Garden Ave, Unit 3")[1]
+    assert not collect("12 Garden Ave, Toronto\n12 Garden Ave, Ottawa")[1]
+
+
+def test_schedule_variants_and_descriptions():
+    source, facts = collect(
+        "TUES TO THURS - 10AM TO 5PM\nFRIDAY - 9AM TO 4PM\nFOOD\nEgg Bun (egg and melted cheese)"
+    )
+    assert {f.name for f in facts} == {"tuesday", "wednesday", "thursday", "friday", "Egg Bun"}
+    assert all(
+        proofs_supported(f.model_dump(mode="json"), {source.doc_id: source.sentences})
+        for f in facts
+    )
+    assert not collect("Egg Bun (egg and melted cheese)")[1]
+    assert not collect("FOOD\nEgg Bun (small or large)")[1]

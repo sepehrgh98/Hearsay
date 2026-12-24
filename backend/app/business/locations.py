@@ -33,7 +33,7 @@ STREET = re.compile(
     r"(?:\s+(east|west|north|south|[ewns]))?"
     r"(?:,?\s+(?:unit\s*|suite\s*|#)([\w-]+))?"
     r"(?:,\s*([a-zÀ-ÿ' -]{2,45})(?:,\s*(?:on|ontario|bc|qc|ab|canada))?"
-    r"(?:,?\s+[a-z]\d[a-z]\s*\d[a-z]\d)?)?",
+    r"(?:,?\s+[a-z]\d[a-z]\s*\d[a-z]\d)?(?:,\s*canada)?)?",
     re.I,
 )
 BOUNDARY = re.compile(
@@ -145,7 +145,43 @@ def schedules(selected: list[ScopedFact]) -> list[Fact]:
             result.append(first)
         else:
             result.extend(facts)
-    return merge(result)
+    return collapse_addresses(merge(result))
+
+
+def collapse_addresses(facts: list[Fact]) -> list[Fact]:
+    """Keep a directly quoted short form with all compatible proofs."""
+    groups: dict[tuple[str, str], list[tuple[Address, Fact]]] = {}
+    others = []
+    for fact in facts:
+        key = (
+            address(fact.display_value)
+            if fact.category == "basics" and fact.name == "address"
+            else None
+        )
+        if not key:
+            others.append(fact)
+            continue
+        groups.setdefault((key.street, key.unit), []).append((key, fact))
+    for rows in groups.values():
+        cities = {key.city for key, _ in rows if key.city}
+        codes = {
+            m[0].replace(" ", "").upper()
+            for _, fact in rows
+            if (m := re.search(r"\b[a-z]\d[a-z]\s*\d[a-z]\d\b", fact.display_value, re.I))
+        }
+        provinces = {
+            m[1].casefold().replace("ontario", "on")
+            for _, fact in rows
+            if (m := re.search(r",\s*(on|ontario|bc|qc|ab)\b", fact.display_value, re.I))
+        }
+        if len(cities) > 1 or len(codes) > 1 or len(provinces) > 1:
+            others.extend(fact for _, fact in rows)
+            continue
+        ordered = sorted((fact for _, fact in rows), key=lambda f: len(f.display_value))
+        for other in ordered[1:]:
+            union_evidence(ordered[0], other)
+        others.append(ordered[0])
+    return others
 
 
 class Locations(BaseModel):
@@ -257,6 +293,12 @@ def bind(source: Source, fact: Fact) -> list[ScopedFact]:
             )
         )
         anchor = None if shared else anchor_for(source.sentences, i)
+        if fact.category == "basics" and fact.name == "name" and i + 1 < len(source.sentences):
+            following = address(source.sentences[i + 1])
+            if following:
+                # A name introduces the next address, never the end of the previous block.
+                directory = i + 2 < len(source.sentences) and address(source.sentences[i + 2])
+                anchor = None if directory else (i + 1, following)
         if fact.category == "basics" and fact.name == "address":
             proposed = address(fact.display_value)
             if not anchor or anchor[0] != i or not proposed or not anchor[1].matches(proposed):

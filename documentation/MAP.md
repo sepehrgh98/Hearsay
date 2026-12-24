@@ -2,7 +2,7 @@
 title: Documentation map
 summary: Start here. Index of all EditoralFlow documentation for humans and AI agents, plus the rules for keeping it current.
 status: current
-updated: 2026-12-18
+updated: 2026-12-23
 ---
 
 # Documentation map
@@ -101,6 +101,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | [0068](decisions/0068-grouped-evidence.md) | Verify item and price evidence together and preserve legacy citations | accepted |
 | [0069](decisions/0069-location-isolation.md) | Keep each business sheet scoped to one location | accepted |
 | [0070](decisions/0070-hybrid-business-extraction.md) | Keep verified rule results when model extraction fails | accepted |
+| [0071](decisions/0071-branch-headings.md) | Bind names to the next address and combine compatible address evidence | accepted |
 
 ### Phases
 
@@ -121,7 +122,7 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 9 Editor memory | [phase-9-editor-memory.md](phases/phase-9-editor-memory.md) | merged (PR #21). Outcome covers scores and limitations |
 | 10 Hearsay README and product design | [phase-10-hearsay-readme.md](phases/phase-10-hearsay-readme.md) | done on `phase-10` ([README](../README.md) and [brand assets](images/brand/)) |
 | 11 Business fact sheet | [phase-11-business-fact-sheet.md](phases/phase-11-business-fact-sheet.md) | in progress, storage, [reader](architecture/current-state.md#website-reader), [extraction](architecture/current-state.md#business-fact-extraction) [business API and worker](architecture/current-state.md#business-api-and-worker) and [Business screen](architecture/current-state.md#business-screen) complete. Provisional evaluation, quality gate open |
-| 11.5 Extraction reliability | [Design](phases/phase-11.5-extraction-reliability.md) | In progress. Hybrid extraction in ADR 0070. See the evaluation guide for the five-site diagnostic. Full comparison and human review pending. |
+| 11.5 Extraction reliability | [Design](phases/phase-11.5-extraction-reliability.md) | In progress. Hybrid extraction and branch headings in ADRs 0070 and 0071. See the evaluation guide for diagnostic runs. Full comparison and human review pending. |
 
 ## Status values
 

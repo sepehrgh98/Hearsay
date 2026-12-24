@@ -2,7 +2,7 @@
 title: Current state
 summary: What the code does today, file by file, and its known weaknesses. Update after every phase.
 status: current
-updated: 2026-12-18
+updated: 2026-12-23
 ---
 
 # Current state
@@ -66,7 +66,11 @@ The HTML reader appends a short page title as a numbered line when the body does
 
 [ADR 0070](../decisions/0070-hybrid-business-extraction.md) describes the rule pass in `business/rules.py`. It runs over planned sections before the first model request. The worker records the rule results with the reservation, deduplicates identical proofs, then checks model proposals through the same evidence and branch filters. Version 4 of the extractor prompt emphasizes contextual facts. If all entries are malformed, Ollama gets one format repair attempt. A partial read retains verified facts. Eligible complementary meal intervals keep their individual citations.
 
+A matching “About” heading can identify the business name at the start of a descriptive homepage title. Schedules accept abbreviated weekdays and a dash before the time range. Unpriced menu names may appear before an ingredient description within five lines of a food or drinks heading in the same section. Skip ambiguous options and retain the original line as evidence.
+
 ### Location isolation
+
+[ADR 0071](../decisions/0071-branch-headings.md) covers branch names immediately before an address. The worker checks that address before looking backward. It accepts Canadian postal codes followed by Canada and combines compatible address variants after filtering for location. The shorter quote retains the evidence from both forms.
 
 [ADR 0069](../decisions/0069-location-isolation.md) describes `business/locations.py`. The worker keeps evidence by source and address before merging. Version 4 checkpoints retain candidates, the chosen target, its revision and provisional groups. On a multi-location site the planner and publisher exclude uncertain and other-branch evidence. Location-aware groups include a `location` citation. The read endpoints expose proof counts by classification.
 
