@@ -123,7 +123,8 @@ Start here. Every documentation file is listed below with what it answers. Files
 | 9 Editor memory | [phase-9-editor-memory.md](phases/phase-9-editor-memory.md) | merged (PR #21). Outcome covers scores and limitations |
 | 10 Hearsay README and product design | [phase-10-hearsay-readme.md](phases/phase-10-hearsay-readme.md) | done on `phase-10` ([README](../README.md) and [brand assets](images/brand/)) |
 | 11 Business fact sheet | [phase-11-business-fact-sheet.md](phases/phase-11-business-fact-sheet.md) | Merged (PR #25). Fact sheet implementation complete, quality gate remains open. See Phase 11.5 for reliability follow-up. |
-| 11.5 Extraction reliability | [Design](phases/phase-11.5-extraction-reliability.md) | Implementation complete for merge review. ADR 0072 records the fixed strategy recommendation and deferred validation. Quality and release gates remain open. |
+| 11.5 Extraction reliability | [Design](phases/phase-11.5-extraction-reliability.md) | Merged (PR #26). ADR 0072 records the fixed strategy recommendation and deferred validation. Owner accepted the scores on 2026-12-23; Phase 12 no longer blocked. |
+| 12 AI answer scanner | [phase-12-ai-answer-scanner.md](phases/phase-12-ai-answer-scanner.md) | agreed 2026-12-24, next |
 
 ## Status values
 
