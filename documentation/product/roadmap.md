@@ -153,8 +153,8 @@ The [agreed design](../phases/phase-11.5-extraction-reliability.md) extends Phas
 
 - **Goal:** ask ChatGPT and Perplexity (then Gemini and Claude) the questions customers ask, three runs each, on a schedule.
 - **Rules:** paid API runs are estimated and approved by the owner first.
-- **Design:** [phases/phase-12-ai-answer-scanner.md](../phases/phase-12-ai-answer-scanner.md) (proposed).
-- **Status:** in design. The owner accepted the Phase 11 and 11.5 fact sheet scores on 2026-12-23, so the open validation items no longer block this phase.
+- **Design:** [phases/phase-12-ai-answer-scanner.md](../phases/phase-12-ai-answer-scanner.md) (agreed 2026-12-24).
+- **Status:** next. The owner accepted the Phase 11 and 11.5 fact sheet scores on 2026-12-23, so the open validation items no longer block this phase.
 
 ## Phase 13: Accuracy check
 

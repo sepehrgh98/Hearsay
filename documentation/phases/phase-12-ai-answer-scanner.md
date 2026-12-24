@@ -1,7 +1,7 @@
 ---
 title: Phase 12 - AI answer scanner
 summary: Hearsay asks ChatGPT and Perplexity the questions customers ask, three times each, every week, and records whether the business is mentioned, where, next to which competitors and from which sources. No right-or-wrong verdicts yet (Phase 13).
-status: proposed
+status: agreed
 updated: 2026-12-24
 ---
 
