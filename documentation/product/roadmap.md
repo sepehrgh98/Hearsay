@@ -147,13 +147,14 @@ EditoralFlow becomes **Hearsay**, a product that shows a business what AI assist
 
 ## Phase 11.5 — Extraction reliability
 
-The [agreed design](../phases/phase-11.5-extraction-reliability.md) extends Phase 11 while its quality gate remains open. Preserve useful suggestions after timeouts, process long pages in sections, verify menu prices and separate branches. Repeat the frozen comparison and require human review before Phase 12.
+The [agreed design](../phases/phase-11.5-extraction-reliability.md) extends Phase 11 while its quality gate remains open. Preserve useful suggestions after timeouts, process long pages in sections, verify menu prices and separate branches. Repeat the frozen comparison and require human review before Phase 12. Merged (PR #26). On 2026-12-23 the owner accepted the current scores and moved on to Phase 12; the deferred validation stays recorded in ADR 0072.
 
 ## Phase 12: AI answer scanner
 
 - **Goal:** ask ChatGPT and Perplexity (then Gemini and Claude) the questions customers ask, three runs each, on a schedule.
 - **Rules:** paid API runs are estimated and approved by the owner first.
-- **Status:** not yet designed.
+- **Design:** [phases/phase-12-ai-answer-scanner.md](../phases/phase-12-ai-answer-scanner.md) (proposed).
+- **Status:** in design. The owner accepted the Phase 11 and 11.5 fact sheet scores on 2026-12-23, so the open validation items no longer block this phase.
 
 ## Phase 13: Accuracy check
 
